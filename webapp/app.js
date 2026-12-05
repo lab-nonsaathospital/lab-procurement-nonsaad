@@ -20,7 +20,35 @@ function toThaiLong(dateStr) {
   return `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} พ.ศ. ${d.getFullYear()+543}`;
 }
 
+function toThaiLongTime() {
+  const d = new Date();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `วันที่ ${d.getDate()} ${THAI_MONTHS[d.getMonth()]} พ.ศ. ${d.getFullYear()+543} เวลา ${hh}:${mm} น.`;
+}
+
 function todayIso() { return new Date().toISOString().slice(0, 10); }
+
+function signatureBoxesHtml(reqName = STAFF_FIXED_NAME, reqPos = STAFF_FIXED_POS, reqDate = '', headName = HEAD_FIXED_NAME, headPos = HEAD_FIXED_POS, headDate = '') {
+  const dots = '................................................';
+  return `
+    <div style="display:flex;gap:18px;margin-top:24px;page-break-inside:avoid">
+      <div style="flex:1;border:1.5px solid #334155;padding:16px 18px;text-align:center;line-height:1.9;background:#fff">
+        <div style="font-weight:700;margin-bottom:10px">ผู้จัดทำ / ผู้ตรวจสอบคลัง</div>
+        <div>ลงชื่อ ${dots}</div>
+        <div>( ${reqName || dots} )</div>
+        <div>ตำแหน่ง ${reqPos}</div>
+        <div>วันที่ ${reqDate || '.......... / .......... / ..........'}</div>
+      </div>
+      <div style="flex:1;border:1.5px solid #334155;padding:16px 18px;text-align:center;line-height:1.9;background:#fff">
+        <div style="font-weight:700;margin-bottom:10px">ความเห็น / อนุมัติ (หัวหน้ากลุ่มงาน)</div>
+        <div>ลงชื่อ ${dots}</div>
+        <div>( ${headName || dots} )</div>
+        <div>ตำแหน่ง ${headPos}</div>
+        <div>วันที่ ${headDate || '.......... / .......... / ..........'}</div>
+      </div>
+    </div>`;
+}
 
 const FLAB91_CRITERIA = [
   { cat: 'คุณภาพสินค้า', items: [
@@ -46,15 +74,24 @@ const FLAB91_CRITERIA = [
 ];
 
 const STORE_KEY = 'lab_proc_v3_state';
+const HEAD_FIXED_NAME = 'นางสาวมาริณี วัชรสุตานนท์';
+const HEAD_FIXED_POS = 'นักเทคนิคการแพทย์ชำนาญการ';
+const STAFF_FIXED_NAME = 'นางสาวศิริพร ไพรเขต';
+const STAFF_FIXED_POS = 'นักเทคนิคการแพทย์ปฏิบัติการ';
 let STATE = loadState();
 let CURRENT_TAB = 'stock';
 
 function defaultUsers() {
   return [
-    { id: 'U-01', name: 'ศิริพร', position: 'เจ้าพนักงานวิทยาศาสตร์การแพทย์', role: 'staff', pin: '1111' },
-    { id: 'U-02', name: 'นางสาวมาริณี วัยอุดานนท์', position: 'นักเทคนิคการแพทย์ชำนาญการ (หัวหน้า)', role: 'head', pin: '1234' },
-    { id: 'U-00', name: 'ผู้ดูแลระบบ (Admin)', position: 'System Administrator', role: 'admin', pin: '9999' }
+    { id: 'U-01', name: STAFF_FIXED_NAME, position: STAFF_FIXED_POS, systemRole: 'ผู้รับผิดชอบคลัง', role: 'staff', pin: '1111' },
+    { id: 'U-02', name: HEAD_FIXED_NAME, position: HEAD_FIXED_POS, systemRole: 'หัวหน้ากลุ่มงานเทคนิคการแพทย์', role: 'head', pin: '1234' },
+    { id: 'U-00', name: 'ผู้ดูแลระบบ (Admin)', position: 'System Administrator', systemRole: 'ผู้ดูแลระบบ', role: 'admin', pin: '9999' }
   ];
+}
+
+function isHiddenOnPrintBloodItem(name) {
+  const n = (name || '').trim();
+  return /^(LPRC|LDPRC|PRC|FFP)\b/i.test(n) || n === 'FFP';
 }
 
 function loadState() {
@@ -65,6 +102,7 @@ function loadState() {
     st = {
       apiUrl: '',
       apiSecret: '',
+      geminiKey: '',
       users: defaultUsers(),
       currentUser: null,
       items: (window.SEED_ITEMS || []).filter(x => x.group && x.group.trim() !== '').map(x => ({ ...x })),
@@ -75,7 +113,21 @@ function loadState() {
   }
   st.items = (st.items || []).filter(x => x.group && x.group.trim() !== '');
   if (st.apiSecret === undefined) st.apiSecret = '';
+  if (st.geminiKey === undefined) st.geminiKey = '';
   if (!st.users || !st.users.length) st.users = defaultUsers();
+  st.users.forEach(u => {
+    if (u.id === 'U-01' || (u.name && u.name.includes('ศิริพร'))) {
+      u.name = STAFF_FIXED_NAME;
+      u.position = STAFF_FIXED_POS;
+      u.systemRole = 'ผู้รับผิดชอบคลัง';
+    }
+    if (u.id === 'U-02' || (u.name && u.name.includes('มาริณี'))) {
+      u.name = HEAD_FIXED_NAME;
+      u.position = HEAD_FIXED_POS;
+      u.systemRole = 'หัวหน้ากลุ่มงานเทคนิคการแพทย์';
+    }
+    if (u.role === 'admin') u.systemRole = 'ผู้ดูแลระบบ';
+  });
   if (!st.users.some(u => u.role === 'admin')) st.users.push(defaultUsers()[2]);
   return st;
 }
@@ -83,11 +135,14 @@ function loadState() {
 function isHeadOrAdmin() {
   return STATE.currentUser && (STATE.currentUser.role === 'head' || STATE.currentUser.role === 'admin');
 }
+function isStaffOrAdmin() {
+  return STATE.currentUser && (STATE.currentUser.role === 'staff' || STATE.currentUser.role === 'admin');
+}
 
 function roleLabel(role) {
-  if (role === 'admin') return 'Admin';
-  if (role === 'head') return 'หัวหน้า';
-  return 'ผู้รับผิดชอบ';
+  if (role === 'admin') return 'ผู้ดูแลระบบ (Admin)';
+  if (role === 'head') return 'หัวหน้ากลุ่มงานเทคนิคการแพทย์';
+  return 'ผู้รับผิดชอบคลัง';
 }
 
 function saveState() {
@@ -199,27 +254,44 @@ function renderStockTab() {
   let grouped = {};
   filtered.forEach(i => { (grouped[i.group] = grouped[i.group] || []).push(i); });
 
-  let tablesHtml = '';
+  const canHeadEdit = isHeadOrAdmin();
+  const canStaffEdit = isStaffOrAdmin();
+  // Map latest pending PR proposed quantities so Head sees them pre-filled in จำนวนอนุมัติซื้อ
+  const pendingMap = {};
+  const pendingPrIds = [...new Set(STATE.prs.filter(p => p.status === 'รออนุมัติ').map(p => p.prId))];
+  const latestPendingId = pendingPrIds.length ? pendingPrIds[pendingPrIds.length - 1] : null;
+  if (latestPendingId) {
+    STATE.prs.filter(p => p.prId === latestPendingId && p.status === 'รออนุมัติ').forEach(p => { pendingMap[p.itemId] = p.reqQty; });
+  }
+
+  let unifiedRowsHtml = '';
   Object.keys(grouped).forEach(g => {
-    const rows = grouped[g].map((it, idx) => {
+    const allHiddenPrint = grouped[g].every(it => isHiddenOnPrintBloodItem(it.name));
+    unifiedRowsHtml += `<tr class="dept-row ${allHiddenPrint ? 'no-print' : ''}"><td colspan="9">กลุ่มงาน: ${g} (${grouped[g].length} รายการ)</td></tr>`;
+    unifiedRowsHtml += grouped[g].map((it, idx) => {
       const onOrder = getOnOrderQty(it.itemId);
-      const net = it.stock + onOrder;
       const st = getItemStatus(it);
-      const suggested = net <= it.min ? Math.max(0, it.max - net) : 0;
       const badgeCls = st === 'OK' ? 'b-ok' : (st === 'หมด' ? 'b-red' : (st === 'รอของจาก PO' ? 'b-blue' : 'b-warn'));
-      return `<tr>
+      const hidePrintCls = isHiddenOnPrintBloodItem(it.name) ? 'no-print' : '';
+      const propQty = pendingMap[it.itemId] || '';
+      const staffCell = canStaffEdit
+        ? `<input type="number" class="pr-qty dashed-qty" data-id="${it.itemId}" value="" min="0" placeholder=".........">`
+        : `<span class="dashed-box" style="color:#334155;font-weight:700">${propQty || '.........'}</span>`;
+      const appCell = canHeadEdit
+        ? `<input type="number" class="head-app-qty dashed-qty" data-id="${it.itemId}" value="${propQty}" min="0" placeholder=".........">`
+        : `<span class="dashed-box">.........</span>`;
+      return `<tr class="${hidePrintCls}">
         <td class="center">${idx + 1}</td>
-        <td>${it.name}<br><small style="color:#64748b">${it.spec || ''}</small></td>
-        <td class="center"><b>${it.stock}</b></td>
+        <td><b>${it.name}</b></td>
+        <td class="center"><b style="font-size:16px">${it.stock}</b></td>
         <td class="center">${onOrder}</td>
         <td class="center">${it.min}</td>
         <td class="center">${it.max}</td>
         <td class="center"><span class="badge ${badgeCls}">${st}</span></td>
-        <td class="center"><input type="number" class="pr-qty" data-id="${it.itemId}" value="" min="0" placeholder="${suggested > 0 ? 'แนะนำ ' + suggested : '.........'}" style="width:92px;text-align:center"></td>
+        <td class="center">${staffCell}</td>
+        <td class="center">${appCell}</td>
       </tr>`;
     }).join('');
-    tablesHtml += `<div style="background:#eef2ff;color:#3730a3;padding:7px 12px;font-weight:700;border:1px solid #c7d2fe;border-radius:10px 10px 0 0;margin-top:12px">กลุ่มงาน: ${g} (${grouped[g].length} รายการ)</div>
-      <table style="margin-top:0"><tr><th>ลำดับ</th><th>ชื่อน้ำยา / วัสดุ</th><th>คงเหลือ</th><th>ค้างรับ PO</th><th>Min</th><th>MAX</th><th>สถานะ</th><th>จำนวนเสนอซื้อ</th></tr>${rows}</table>`;
   });
 
   document.getElementById('mainContent').innerHTML = `
@@ -239,26 +311,49 @@ function renderStockTab() {
           <input value="${filterSearch}" oninput="filterSearch=this.value;renderStockTab()" placeholder="พิมพ์ชื่อน้ำยา...">
         </div>
         <button class="btn" onclick="window.print()">🖨️ พิมพ์รายงานคงคลัง (พ.ศ. / A4)</button>
-        <button class="btn btn-green" onclick="createPRFromTable()">ส่งใบขอซื้อ (PR) ให้หัวหน้า</button>
+        ${canStaffEdit ? `<button class="btn btn-green" onclick="createPRFromTable()">ส่งใบขอซื้อ (PR) ให้หัวหน้า</button>` : ''}
+        ${canHeadEdit ? `<button class="btn btn-amber" onclick="headDirectApproveFromTable()">หัวหน้าอนุมัติ & ออก PO จากตารางนี้เลย</button>` : ''}
       </div>
     </div>
 
     <div class="card">
       <div class="center">
-        <h2 style="margin:0">กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด</h2>
-        <div>รายงานสรุปยอดคงคลังวัสดุวิทยาศาสตร์ทางการแพทย์ และแผนเสนอจัดซื้อ</div>
-        <small>เงื่อนไข: กลุ่มงาน ${filterGroup} | สถานะ ${filterStatus} | พิมพ์เมื่อ: วันที่ ${toThaiLong()}</small>
+        <h2 style="margin:0;font-size:21px;color:#0f172a">กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด</h2>
+        <div style="font-size:16px;color:#334155;margin-top:2px">รายงานสรุปยอดคงคลังวัสดุวิทยาศาสตร์ทางการแพทย์ และแผนเสนอจัดซื้อ</div>
       </div>
-      <div class="kpi-grid" style="margin-top:12px">
+      <div class="report-meta">
+        <span><b>เงื่อนไขรายงาน:</b> กลุ่มงาน: ${filterGroup} | สถานะ: ${filterStatus}</span>
+        <span><b>พิมพ์เมื่อ:</b> ${toThaiLongTime()}</span>
+      </div>
+      <div class="kpi-grid" style="margin-top:14px">
         <div class="kpi-box"><small>รายการที่แสดงทั้งหมด</small><div class="num">${filtered.length}</div></div>
-        <div class="kpi-box" style="background:#fef2f2"><small>ต้องดำเนินการสั่งซื้อเพิ่ม</small><div class="num" style="color:#dc2626">${needCount}</div></div>
-        <div class="kpi-box" style="background:#f0fdf4"><small>สถานะปกติ (OK)</small><div class="num" style="color:#059669">${okCount}</div></div>
+        <div class="kpi-box" style="background:#fff1f2;border-top-color:#e11d48"><small>ต้องดำเนินการสั่งซื้อเพิ่ม</small><div class="num" style="color:#be123c">${needCount}</div></div>
+        <div class="kpi-box" style="background:#ecfdf5;border-top-color:#10b981"><small>สถานะปกติ (OK)</small><div class="num" style="color:#047857">${okCount}</div></div>
       </div>
-      ${tablesHtml}
+      <table>
+        <thead>
+          <tr>
+            <th style="width:55px">ลำดับ</th>
+            <th>ชื่อน้ำยา / วัสดุ</th>
+            <th style="width:78px">คงเหลือ</th>
+            <th style="width:85px">ค้างรับ PO</th>
+            <th style="width:60px">Min</th>
+            <th style="width:60px">MAX</th>
+            <th style="width:120px">สถานะ</th>
+            <th style="width:115px">จำนวนเสนอซื้อ<br><small style="font-weight:400">(ระบุจำนวนจัดซื้อ)</small></th>
+            <th style="width:115px">จำนวนอนุมัติซื้อ<br><small style="font-weight:400">(หัวหน้าอนุมัติ)</small></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${unifiedRowsHtml || '<tr><td colspan="9" class="center">ไม่พบรายการตามเงื่อนไขที่เลือก</td></tr>'}
+        </tbody>
+      </table>
+      ${signatureBoxesHtml(STAFF_FIXED_NAME, STAFF_FIXED_POS, toThaiShort(todayIso()), HEAD_FIXED_NAME, HEAD_FIXED_POS)}
     </div>`;
 }
 
 function createPRFromTable() {
+  if (!isStaffOrAdmin()) return alert('🔒 เฉพาะผู้รับผิดชอบคลัง หรือ Admin เท่านั้นที่ส่งใบขอซื้อ (PR) ได้');
   const chosen = [];
   document.querySelectorAll('.pr-qty').forEach(inp => {
     const q = Number(inp.value);
@@ -284,51 +379,150 @@ function createPRFromTable() {
   renderStockTab();
 }
 
+function headDirectApproveFromTable() {
+  if (!isHeadOrAdmin()) return alert('🔒 เฉพาะหัวหน้า หรือ Admin เท่านั้น');
+  const chosen = [];
+  document.querySelectorAll('.head-app-qty').forEach(inp => {
+    const q = Number(inp.value);
+    if (q > 0) chosen.push({ itemId: inp.dataset.id, qty: q });
+  });
+  if (!chosen.length) return alert('กรุณากรอกตัวเลขในช่อง "จำนวนอนุมัติซื้อ" อย่างน้อย 1 รายการครับ');
+
+  const prNum = new Set(STATE.prs.map(p => p.prId)).size + 1;
+  const prId = 'PR-2570-' + String(prNum).padStart(3, '0');
+  const dt = todayIso();
+  const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+
+  const byVendor = {};
+  const qtyMap = {};
+  chosen.forEach(c => {
+    const it = STATE.items.find(x => x.itemId === c.itemId);
+    qtyMap[it.itemId] = c.qty;
+    const prLine = {
+      prId, date: dt, requester: STATE.currentUser.name, itemId: it.itemId, name: it.name, group: it.group,
+      vendor: it.vendor, unitPrice: it.unitPrice, reqQty: c.qty, appQty: c.qty, status: 'อนุมัติ'
+    };
+    STATE.prs.push(prLine);
+    (byVendor[it.vendor] = byVendor[it.vendor] || []).push(prLine);
+  });
+
+  const createdPOs = [], poMap = {}, poRecords = [];
+  Object.keys(byVendor).forEach(v => {
+    const poNum = new Set(STATE.pos.map(p => p.poId)).size + 1;
+    const poId = 'PO-2570-' + String(poNum).padStart(3, '0');
+    createdPOs.push(poId);
+    const vObj = STATE.vendors.find(x => x.name === v) || {};
+    byVendor[v].forEach(l => {
+      poMap[l.itemId] = poId;
+      const rec = {
+        poId, prId, orderDate: dt, dueDate: due, vendor: v, vendorId: vObj.vendorId || 'V-001',
+        itemId: l.itemId, name: l.name, group: l.group, requester: STATE.currentUser.name,
+        ordered: l.appQty, received: 0, unitPrice: l.unitPrice, status: 'รอรับของ'
+      };
+      STATE.pos.push(rec);
+      poRecords.push(rec);
+    });
+  });
+
+  const actorFull = `${STATE.currentUser.name} (${STATE.currentUser.position || ''})`;
+  addLog('HEAD_DIRECT_PO', `หัวหน้าเสนอและอนุมัติ ${prId} -> ออกเลข ${createdPOs.join(', ')} (${chosen.length} รายการ)`);
+  saveState();
+  syncToApi('createPR', { prId, date: dt, requester: STATE.currentUser.name, items: chosen });
+  syncToApi('approvePR', { prId, approver: actorFull, qtyMap, poMap, createdPOs: poRecords });
+  alert(`✅ อนุมัติจากตารางคงคลังเรียบร้อย ออก ${prId} และใบสั่งซื้อ: ${createdPOs.join(', ')}`);
+  renderStockTab();
+}
+
 // ============================================================================
 // TAB 2: HEAD APPROVE PR (with คงเหลือ / Min / MAX) & CLEAN PO TABLE (Image 1)
 // ============================================================================
+let poFilterPr = 'ทั้งหมด';
+let poFilterMonth = 'ทั้งหมด';
+
 function renderApproveTab() {
   const canApprove = isHeadOrAdmin();
   const pendingIds = [...new Set(STATE.prs.filter(p => p.status === 'รออนุมัติ').map(p => p.prId))];
-  let lockNotice = !canApprove ? `<div class="lock-banner">🔒 หน้าส่วนการอนุมัติถูกล็อกสิทธิ์: เฉพาะ <b>หัวหน้าห้องปฏิบัติการ</b> หรือ <b>Admin</b> เท่านั้นที่มีสิทธิ์แก้ไขจำนวนและกดอนุมัติ (ผู้รับผิดชอบดูรายการสั่งซื้อด้านล่างได้)</div>` : '';
+  const allPrIds = [...new Set(STATE.prs.map(p => p.prId))];
+  let lockNotice = !canApprove ? `<div class="lock-banner">🔒 หน้าส่วนการอนุมัติถูกล็อกสิทธิ์: เฉพาะ <b>หัวหน้าห้องปฏิบัติการ</b> หรือ <b>Admin</b> เท่านั้นที่มีสิทธิ์แก้ไขจำนวนและกดอนุมัติ (ผู้รับผิดชอบดูและพิมพ์ใบสั่งซื้อด้านล่างได้)</div>` : '';
 
   let pendingHtml = pendingIds.length ? pendingIds.map(prId => {
     const lines = STATE.prs.filter(p => p.prId === prId && p.status === 'รออนุมัติ');
-    const rows = lines.map(l => {
-      const it = STATE.items.find(x => x.itemId === l.itemId) || { stock: 0, min: 0, max: 0 };
-      const onOrder = getOnOrderQty(l.itemId);
-      return `<tr>
-        <td><b>${l.name}</b><br><small style="color:#64748b">${l.vendor}</small></td>
-        <td class="center"><b>${it.stock}</b></td>
-        <td class="center">${onOrder}</td>
-        <td class="center">${it.min}</td>
-        <td class="center">${it.max}</td>
-        <td class="center">${l.reqQty}</td>
-        <td class="center"><input type="number" class="app-qty-${prId}" data-item="${l.itemId}" value="${l.reqQty}" min="0" style="width:70px;text-align:center" ${canApprove ? '' : 'disabled'}></td>
-        <td class="center">${(l.reqQty * l.unitPrice).toLocaleString()}</td>
-      </tr>`;
-    }).join('');
+    const propMap = {};
+    lines.forEach(l => { propMap[l.itemId] = l; });
+
+    // Unified full-inventory table matching Tab 1 so Head sees ALL 201 items & stock
+    let grpMap = {};
+    STATE.items.forEach(it => { (grpMap[it.group] = grpMap[it.group] || []).push(it); });
+    let fullRows = '';
+    Object.keys(grpMap).forEach(g => {
+      fullRows += `<tr class="dept-row"><td colspan="9">กลุ่มงาน: ${g} (${grpMap[g].length} รายการ)</td></tr>`;
+      fullRows += grpMap[g].map((it, idx) => {
+        const l = propMap[it.itemId];
+        const onOrder = getOnOrderQty(it.itemId);
+        const st = getItemStatus(it);
+        const badgeCls = st === 'OK' ? 'b-ok' : (st === 'หมด' ? 'b-red' : (st === 'รอของจาก PO' ? 'b-blue' : 'b-warn'));
+        const reqDisp = l ? `<b style="color:#0369a1">${l.reqQty}</b>` : '<span style="color:#94a3b8">.........</span>';
+        const initApp = l ? l.reqQty : '';
+        return `<tr ${l ? 'style="background:#f0fdfa"' : ''}>
+          <td class="center">${idx + 1}</td>
+          <td><b>${it.name}</b><br><small style="color:#64748b">${it.vendor}</small></td>
+          <td class="center"><b>${it.stock}</b></td>
+          <td class="center">${onOrder}</td>
+          <td class="center">${it.min}</td>
+          <td class="center">${it.max}</td>
+          <td class="center"><span class="badge ${badgeCls}">${st}</span></td>
+          <td class="center">${reqDisp}</td>
+          <td class="center"><input type="number" class="app-qty-${prId} dashed-qty" data-item="${it.itemId}" value="${initApp}" min="0" placeholder="........." ${canApprove ? '' : 'disabled'}></td>
+        </tr>`;
+      }).join('');
+    });
+
     return `<div class="card">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <div><b>${prId}</b> | วันที่ขอ: ${toThaiShort(lines[0].date)} | ผู้ขอ: ${lines[0].requester} (${lines.length} รายการ)</div>
+        <div><b>${prId}</b> | วันที่ขอ: ${toThaiShort(lines[0].date)} | ผู้ขอ: ${lines[0].requester} (เสนอมา ${lines.length} รายการ)</div>
         <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
           <div class="field" style="min-width:130px"><label>กำหนดส่งมอบ (Due)</label>
             <input id="due_${prId}" type="date" value="${new Date(Date.now()+14*86400000).toISOString().slice(0,10)}" ${canApprove ? '' : 'disabled'}>
           </div>
+          <button class="btn btn-outline" onclick="printSinglePR('${prId}')">🖨️ พิมพ์ใบ PR รอบนี้</button>
           ${canApprove ? `<button class="btn btn-green" onclick="approvePR('${prId}')">อนุมัติ & แยก PO ตามบริษัท</button>
           <button class="btn btn-red" onclick="rejectPR('${prId}')">ไม่อนุมัติ</button>` : `<span class="badge b-red">🔒 ล็อกสำหรับหัวหน้า/Admin</span>`}
         </div>
       </div>
-      <table>
-        <tr><th>ชื่อน้ำยา / บริษัท</th><th>คงเหลือ</th><th>ค้างรับ PO</th><th>Min</th><th>MAX</th><th>เสนอซื้อ</th><th>จำนวนอนุมัติ</th><th>มูลค่าประมาณ (บ.)</th></tr>
-        ${rows}
-      </table>
+      <div style="max-height:520px;overflow:auto;border:1px solid #cbd5e1;border-radius:10px">
+        <table style="margin-top:0">
+          <thead><tr><th>ลำดับ</th><th>ชื่อน้ำยา / บริษัท</th><th>คงเหลือ</th><th>ค้างรับ PO</th><th>Min</th><th>MAX</th><th>สถานะ</th><th>จำนวนเสนอซื้อ</th><th>จำนวนอนุมัติซื้อ<br><small style="font-weight:400">(หัวหน้าอนุมัติ)</small></th></tr></thead>
+          <tbody>${fullRows}</tbody>
+        </table>
+      </div>
     </div>`;
-  }).join('') : '<div class="card">✅ ไม่มีใบขอซื้อ (PR) รออนุมัติในขณะนี้</div>';
+  }).join('') : '<div class="card">ไม่มีใบขอซื้อ (PR) รออนุมัติในขณะนี้</div>';
 
-  // CLEAN STRUCTURED TABLE FOR PO BY VENDOR & DATE (Replaces messy bullets!)
+  // PR Round Selector for printing specific PR report (with เสนอซื้อ / อนุมัติซื้อ + Signature boxes)
+  const prHistoryRows = allPrIds.map(prId => {
+    const lines = STATE.prs.filter(p => p.prId === prId);
+    const st = lines[0].status;
+    const badgeCls = st === 'อนุมัติ' ? 'b-ok' : (st === 'ไม่อนุมัติ' ? 'b-red' : 'b-warn');
+    return `<tr>
+      <td><b>${prId}</b></td>
+      <td class="center">${toThaiShort(lines[0].date)}</td>
+      <td>${lines[0].requester}</td>
+      <td class="center">${lines.length} รายการ</td>
+      <td class="center"><span class="badge ${badgeCls}">${st}</span></td>
+      <td class="center"><button class="btn" onclick="printSinglePR('${prId}')">🖨️ พิมพ์รายงาน PR รอบนี้ (A4)</button></td>
+    </tr>`;
+  }).join('');
+
+  // Filter POs by PR round or Month
+  const months = ['ทั้งหมด', ...new Set(STATE.pos.map(p => (p.orderDate || '').slice(0, 7)).filter(Boolean))];
+  const filteredPOs = STATE.pos.filter(p => {
+    if (poFilterPr !== 'ทั้งหมด' && p.prId !== poFilterPr) return false;
+    if (poFilterMonth !== 'ทั้งหมด' && (p.orderDate || '').slice(0, 7) !== poFilterMonth) return false;
+    return true;
+  });
+
   let byVendorDate = {};
-  STATE.pos.forEach(p => {
+  filteredPOs.forEach(p => {
     const key = `${toThaiShort(p.orderDate)}__${p.vendor}`;
     (byVendorDate[key] = byVendorDate[key] || { dateBE: toThaiShort(p.orderDate), vendor: p.vendor, items: [] }).items.push(p);
   });
@@ -358,21 +552,127 @@ function renderApproveTab() {
         ${rows}
       </table>
     </div>`;
-  }).join('') : '<p style="color:#64748b">ยังไม่มีรายการสั่งซื้อ (PO) — เมื่อหัวหน้าอนุมัติ PR รายการจะแสดงที่นี่</p>';
+  }).join('') : '<p style="color:#64748b">ยังไม่มีรายการสั่งซื้อ (PO) ตามเงื่อนไขที่เลือก</p>';
 
   document.getElementById('mainContent').innerHTML = `
     <div class="no-print"><h3 style="margin-top:0">รายการรออนุมัติ (เฉพาะหัวหน้า / Admin)</h3>${lockNotice}${pendingHtml}</div>
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px" class="no-print">
+    <div class="card no-print">
+      <h3 style="margin-top:0">พิมพ์รายงานใบขอซื้อ (PR) แยกตามรอบ</h3>
+      <table><tr><th>เลข PR</th><th>วันที่ขอ</th><th>ผู้ขอซื้อ</th><th>จำนวนรายการ</th><th>สถานะ</th><th>พิมพ์เอกสาร</th></tr>
+        ${prHistoryRows || '<tr><td colspan="6" class="center">ยังไม่มีใบขอซื้อ (PR)</td></tr>'}
+      </table>
+    </div>
+    <div id="prPrintArea" class="card" style="display:none"></div>
+    <div id="poPrintCard" class="card">
+      <div class="toolbar no-print" style="justify-content:space-between">
         <h3 style="margin:0">ใบสั่งน้ำยาแยกตามบริษัทผู้ขาย (สำหรับติดตามการรับเข้า)</h3>
-        <button class="btn" onclick="window.print()">🖨️ พิมพ์ใบสั่งน้ำยา (พ.ศ. / A4)</button>
+        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+          <div class="field" style="min-width:130px"><label>กรองตามรอบ PR</label>
+            <select onchange="poFilterPr=this.value;renderApproveTab()">
+              <option value="ทั้งหมด" ${poFilterPr==='ทั้งหมด'?'selected':''}>ทุกรอบ PR</option>
+              ${allPrIds.map(id=>`<option value="${id}" ${poFilterPr===id?'selected':''}>${id}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field" style="min-width:130px"><label>กรองตามเดือน (ค.ศ.)</label>
+            <select onchange="poFilterMonth=this.value;renderApproveTab()">
+              ${months.map(m=>`<option value="${m}" ${poFilterMonth===m?'selected':''}>${m}</option>`).join('')}
+            </select>
+          </div>
+          <button class="btn" onclick="printPoSection()">🖨️ พิมพ์ใบสั่งน้ำยา (พ.ศ. / A4)</button>
+        </div>
       </div>
       <div class="center">
         <h3 style="margin:0">กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด</h3>
-        <div>ทะเบียนสั่งซื้อน้ำยาและติดตามการรับเข้า (แยกตามบริษัทผู้ขาย) • พิมพ์วันที่ ${toThaiLong()}</div>
+        <div>ทะเบียนสั่งซื้อน้ำยาและติดตามการรับเข้า (รอบ: ${poFilterPr} | เดือน: ${poFilterMonth}) • พิมพ์วันที่ ${toThaiLong()}</div>
       </div>
       ${poPrintHtml}
     </div>`;
+}
+
+function printSinglePR(prId) {
+  const lines = STATE.prs.filter(p => p.prId === prId);
+  if (!lines.length) return;
+  const rows = lines.map((l, idx) => {
+    const it = STATE.items.find(x => x.itemId === l.itemId) || { stock: 0, min: 0, max: 0 };
+    const appQtyDisp = l.status === 'รออนุมัติ' ? '...........' : l.appQty;
+    const total = (l.status === 'รออนุมัติ' ? l.reqQty : l.appQty) * l.unitPrice;
+    return `<tr>
+      <td class="center">${idx + 1}</td>
+      <td><b>${l.name}</b><br><small>${l.vendor}</small></td>
+      <td class="center">${it.stock}</td>
+      <td class="center">${it.min}</td>
+      <td class="center">${it.max}</td>
+      <td class="center"><b>${l.reqQty}</b></td>
+      <td class="center"><b>${appQtyDisp}</b></td>
+      <td class="center">${total.toLocaleString()}</td>
+    </tr>`;
+  }).join('');
+
+  const headUser = STATE.users.find(u => u.role === 'head');
+  const isApp = lines[0].status === 'อนุมัติ';
+  const area = document.getElementById('prPrintArea');
+  const poCard = document.getElementById('poPrintCard');
+  if (poCard) poCard.classList.add('no-print');
+  area.style.display = 'block';
+  area.classList.remove('no-print');
+  area.innerHTML = `
+    <div class="center">
+      <h2 style="margin:0">กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด</h2>
+      <div>ใบขออนุมัติจัดซื้อวัสดุวิทยาศาสตร์ทางการแพทย์ (เลขที่ <b>${prId}</b>)</div>
+      <small>วันที่ขอซื้อ: ${toThaiLong(lines[0].date)} | สถานะ: ${lines[0].status} | พิมพ์เมื่อ: ${toThaiLong()}</small>
+    </div>
+    <table style="margin-top:12px">
+      <tr><th>ลำดับ</th><th>รายการน้ำยา / วัสดุ</th><th>คงเหลือ</th><th>Min</th><th>MAX</th><th>จำนวนเสนอซื้อ</th><th>จำนวนอนุมัติซื้อ</th><th>มูลค่าประมาณ (บ.)</th></tr>
+      ${rows}
+    </table>
+    ${signatureBoxesHtml(lines[0].requester, 'นักเทคนิคการแพทย์', toThaiShort(lines[0].date), isApp && headUser ? headUser.name : '', 'หัวหน้ากลุ่มงานเทคนิคการแพทย์', isApp ? toThaiShort(todayIso()) : '')}
+    <div class="no-print" style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="document.getElementById('prPrintArea').style.display='none';document.getElementById('poPrintCard').classList.remove('no-print')">ปิดตัวอย่าง</button>
+      <button class="btn" onclick="window.print()">🖨️ สั่งพิมพ์ใบ PR นี้ (A4)</button>
+    </div>`;
+  area.scrollIntoView({ behavior: 'smooth' });
+}
+
+function printPoSection() {
+  const prArea = document.getElementById('prPrintArea');
+  const poCard = document.getElementById('poPrintCard');
+  if (prArea) prArea.classList.add('no-print');
+  if (poCard) poCard.classList.remove('no-print');
+  window.print();
+}
+
+function openAddItemToPrModal(prId) {
+  const existingIds = new Set(STATE.prs.filter(p => p.prId === prId).map(p => p.itemId));
+  const avail = STATE.items.filter(it => !existingIds.has(it.itemId));
+  const opts = avail.map(it => `<option value="${it.itemId}">${it.name} (คงเหลือ ${it.stock})</option>`).join('');
+  document.getElementById('modalBody').innerHTML = `
+    <h3 style="margin-top:0">+ เพิ่มรายการอื่นเข้าใบขอซื้อ ${prId}</h3>
+    <div class="toolbar">
+      <div class="field" style="flex:2"><label>เลือกน้ำยา / วัสดุ</label><select id="addPrItem">${opts}</select></div>
+      <div class="field"><label>จำนวนที่ต้องการสั่ง</label><input id="addPrQty" type="number" value="1" min="1"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-green" onclick="addItemToPR('${prId}')">เพิ่มเข้า ${prId}</button>
+    </div>`;
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function addItemToPR(prId) {
+  const itemId = document.getElementById('addPrItem').value;
+  const qty = Number(document.getElementById('addPrQty').value);
+  if (qty <= 0) return alert('จำนวนต้องมากกว่า 0');
+  const it = STATE.items.find(x => x.itemId === itemId);
+  const firstLine = STATE.prs.find(p => p.prId === prId);
+  STATE.prs.push({
+    prId, date: firstLine ? firstLine.date : todayIso(), requester: STATE.currentUser.name,
+    itemId: it.itemId, name: it.name, group: it.group, vendor: it.vendor, unitPrice: it.unitPrice,
+    reqQty: qty, appQty: qty, status: 'รออนุมัติ'
+  });
+  addLog('ADD_PR_ITEM', `เพิ่ม ${it.name} (x${qty}) เข้า ${prId}`);
+  saveState();
+  closeModal();
+  renderApproveTab();
 }
 
 function approvePR(prId) {
@@ -385,9 +685,27 @@ function approvePR(prId) {
   document.querySelectorAll('.app-qty-' + prId).forEach(i => { qtyMap[i.dataset.item] = Number(i.value); });
 
   const lines = STATE.prs.filter(p => p.prId === prId && p.status === 'รออนุมัติ');
+  const firstLine = lines[0] || {};
+  // Also include any extra items Head typed directly in the full table!
+  Object.keys(qtyMap).forEach(itemId => {
+    const q = qtyMap[itemId];
+    if (q > 0 && !lines.some(l => l.itemId === itemId)) {
+      const it = STATE.items.find(x => x.itemId === itemId);
+      if (it) {
+        const extraLine = {
+          prId, date: firstLine.date || todayIso(), requester: firstLine.requester || STAFF_FIXED_NAME,
+          itemId: it.itemId, name: it.name, group: it.group, vendor: it.vendor, unitPrice: it.unitPrice,
+          reqQty: 0, appQty: q, status: 'อนุมัติ'
+        };
+        STATE.prs.push(extraLine);
+        lines.push(extraLine);
+      }
+    }
+  });
+
   const byVendor = {};
   lines.forEach(l => {
-    const q = qtyMap[l.itemId] ?? l.reqQty;
+    const q = qtyMap[l.itemId] !== undefined ? qtyMap[l.itemId] : l.reqQty;
     l.appQty = q;
     l.status = q > 0 ? 'อนุมัติ' : 'ไม่อนุมัติ';
     if (q > 0) (byVendor[l.vendor] = byVendor[l.vendor] || []).push(l);
@@ -437,6 +755,7 @@ function rejectPR(prId) {
 // ============================================================================
 function renderReceiveTab() {
   const canClose = isHeadOrAdmin();
+  const canReceive = isStaffOrAdmin();
   const poRows = STATE.pos.map((p, idx) => {
     const rem = p.ordered - p.received;
     const isClosed = p.status === 'ปิดยอดแล้ว' || rem <= 0;
@@ -453,7 +772,7 @@ function renderReceiveTab() {
       <td class="center">${toThaiShort(p.dueDate)}</td>
       <td class="center"><span class="badge ${cls}">${st}</span></td>
       <td class="center">
-        ${!isClosed ? `<button class="btn btn-green" onclick="openReceiveModal(${idx})">ตรวจรับ</button>` : '-'}
+        ${!isClosed && canReceive ? `<button class="btn btn-green" onclick="openReceiveModal(${idx})">ตรวจรับ</button>` : (!isClosed ? '<span class="badge b-blue">🔒 เฉพาะผู้รับผิดชอบ</span>' : '-')}
         ${!isClosed && canClose ? `<button class="btn btn-outline" style="margin-top:4px;font-size:12px;padding:4px 8px" onclick="forceClosePO(${idx})">ปิดยอด</button>` : ''}
       </td>
     </tr>`;
@@ -464,18 +783,46 @@ function renderReceiveTab() {
     <td>${r.rcvId} (${r.poId})</td><td>${toThaiShort(r.recDate)}</td><td>${r.name}</td><td>${r.lot}</td>
     <td class="center">${toThaiShort(r.expDate)}</td><td class="center">${r.qty}</td>
     <td class="center">
-      <button class="btn btn-green" onclick="releaseQC(${r.idx}, true)">✅ ผ่าน QC -> ขึ้นคลัง</button>
-      <button class="btn btn-red" onclick="releaseQC(${r.idx}, false)">❌ ไม่ผ่าน</button>
+      ${canReceive ? `<button class="btn btn-green" onclick="releaseQC(${r.idx}, true)">✅ ผ่าน QC -> ขึ้นคลัง</button>
+      <button class="btn btn-red" onclick="releaseQC(${r.idx}, false)">❌ ไม่ผ่าน</button>` : '<span class="badge b-blue">🔒 เฉพาะผู้รับผิดชอบ</span>'}
     </td>
   </tr>`).join('');
 
+  const mobileCards = STATE.pos.map((p, idx) => {
+    const rem = p.ordered - p.received;
+    const isClosed = p.status === 'ปิดยอดแล้ว' || rem <= 0;
+    const isOverdue = !isClosed && p.dueDate && todayIso() > p.dueDate;
+    const st = p.status === 'ปิดยอดแล้ว' ? 'ปิดยอดแล้ว' : (rem <= 0 ? 'รับครบแล้ว ✔' : (p.received > 0 ? 'รับบางส่วน' : (isOverdue ? 'เลยกำหนดส่ง' : 'รอรับของ')));
+    const cls = isClosed ? 'b-ok' : (isOverdue ? 'b-red' : 'b-warn');
+    return `<div class="po-mobile-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <b>${p.poId}</b>
+        <span class="badge ${cls}">${st}</span>
+      </div>
+      <div style="font-size:16px;font-weight:700;color:#0f172a;margin-bottom:4px">${p.name}</div>
+      <div style="font-size:13px;color:#475569;margin-bottom:8px">${p.vendor} | สั่ง ${toThaiShort(p.orderDate)}</div>
+      <div style="display:flex;justify-content:space-between;background:#f8fafc;padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:14px">
+        <span>สั่ง: <b>${p.ordered}</b></span>
+        <span>รับแล้ว: <b>${p.received}</b></span>
+        <span style="color:#be123c">ค้างรับ: <b>${isClosed ? 0 : rem}</b></span>
+      </div>
+      ${!isClosed && canReceive ? `<button class="btn btn-green" style="width:100%;padding:11px;font-size:15px" onclick="openReceiveModal(${idx})">📷 ตรวจรับ / ถ่ายรูปใบส่งของ</button>` : ''}
+      ${!isClosed && canClose ? `<button class="btn btn-outline" style="width:100%;margin-top:6px" onclick="forceClosePO(${idx})">ปิดยอด PO</button>` : ''}
+    </div>`;
+  }).join('');
+
   document.getElementById('mainContent').innerHTML = `
     <div class="card">
-      <h3 style="margin-top:0">ติดตามใบสั่งซื้อ (PO) & บันทึกตรวจรับ (รองรับแบ่งส่ง Partial)</h3>
-      <table>
-        <tr><th>เลข PO</th><th>บริษัท</th><th>รายการ</th><th>สั่งซื้อ</th><th>รับแล้ว</th><th>ค้างรับ</th><th>กำหนดส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr>
-        ${poRows || '<tr><td colspan="9" class="center">ยังไม่มีรายการ PO</td></tr>'}
-      </table>
+      <h3 style="margin-top:0">ติดตามใบสั่งซื้อ (PO) & บันทึกตรวจรับ (รองรับมือถือ)</h3>
+      <div class="desktop-only-table">
+        <table>
+          <tr><th>เลข PO</th><th>บริษัท</th><th>รายการ</th><th>สั่งซื้อ</th><th>รับแล้ว</th><th>ค้างรับ</th><th>กำหนดส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr>
+          ${poRows || '<tr><td colspan="9" class="center">ยังไม่มีรายการ PO</td></tr>'}
+        </table>
+      </div>
+      <div class="mobile-cards">
+        ${mobileCards || '<p class="center" style="color:#64748b">ยังไม่มีรายการ PO</p>'}
+      </div>
     </div>
     <div class="card">
       <h3 style="margin-top:0">สินค้ากักกันรอทวนสอบ Lot ใหม่ (Quarantine / QC Verification)</h3>
@@ -487,35 +834,137 @@ function renderReceiveTab() {
 }
 
 function openReceiveModal(poIdx) {
+  if (!isStaffOrAdmin()) return alert('🔒 เฉพาะผู้รับผิดชอบคลัง หรือ Admin เท่านั้นที่ตรวจรับสินค้าได้');
   const p = STATE.pos[poIdx];
   const rem = p.ordered - p.received;
   document.getElementById('modalBody').innerHTML = `
-    <h3 style="margin-top:0">📦 บันทึกตรวจรับสินค้า: ${p.poId}</h3>
-    <p><b>${p.name}</b> | บริษัท: ${p.vendor} | ค้างรับ: <b style="color:#dc2626">${rem}</b></p>
-    <div class="toolbar">
-      <div class="field"><label>จำนวนรับรอบนี้ (ห้ามเกิน ${rem})</label><input id="mQty" type="number" value="${rem}" max="${rem}" min="1"></div>
-      <div class="field"><label>วันที่รับจริง</label><input id="mDate" type="date" value="${todayIso()}"></div>
-      <div class="field"><label>เลขที่ใบส่งของ / Invoice</label><input id="mInv" placeholder="เช่น IV-69110041"></div>
+    <h3 style="margin-top:0">บันทึกตรวจรับสินค้า: ${p.poId}</h3>
+    <p style="margin:4px 0 12px 0"><b>${p.name}</b><br><small style="color:#475569">บริษัท: ${p.vendor} | ค้างรับ: <b style="color:#dc2626">${rem}</b></small></p>
+    <div style="background:#f0fdfa;border:1.5px dashed #14b8a6;border-radius:12px;padding:12px 14px;margin-bottom:14px">
+      <div style="font-weight:700;color:#0f766e;margin-bottom:8px">📷 ถ่ายรูปใบส่งของ / กล่องน้ำยา (อ่านและแยกข้อมูลอัตโนมัติ)</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn" onclick="startLiveCamera(${rem})">📷 เปิดกล้องถ่ายรูปสด</button>
+        <label class="btn btn-outline" style="cursor:pointer;margin:0">📁 เลือกไฟล์รูป<input type="file" accept="image/*" style="display:none" onchange="scanInvoicePhoto(this, ${rem})"></label>
+        <span id="ocrStatus" style="font-size:13px;color:#0f766e"></span>
+      </div>
+      <div id="liveCamWrap" style="display:none;margin-top:10px;text-align:center">
+        <video id="camVideo" autoplay playsinline style="width:100%;max-height:260px;border-radius:10px;background:#000"></video>
+        <div style="display:flex;gap:8px;justify-content:center;margin-top:8px">
+          <button type="button" class="btn btn-green" onclick="captureLivePhoto(${rem})">📸 กดถ่ายรูป & อ่านข้อมูลอัตโนมัติ</button>
+          <button type="button" class="btn btn-red" onclick="stopLiveCamera()">ปิดกล้อง</button>
+        </div>
+      </div>
+      <img id="capturedPreview" style="display:none;margin-top:10px;max-width:100%;max-height:180px;border-radius:10px;border:1px solid #cbd5e1">
     </div>
     <div class="toolbar">
-      <div class="field"><label>Lot No.</label><input id="mLot"></div>
+      <div class="field"><label>จำนวนที่รับ (ค้าง ${rem})</label><input id="mQty" type="number" value="${rem}" max="${rem}" min="1"></div>
+      <div class="field"><label>เลขที่บิล / Invoice</label><input id="mInv" placeholder="เช่น IV-69110041"></div>
+      <div class="field"><label>Lot No.</label><input id="mLot" placeholder="ระบุ Lot"></div>
       <div class="field"><label>วันหมดอายุ</label><input id="mExp" type="date"></div>
-      <div class="field"><label>อุณหภูมิขณะรับ (°C)</label><input id="mTemp" placeholder="เช่น 2-8 °C หรือ RT"></div>
     </div>
-    <div class="toolbar">
-      <div class="field"><label>สภาพบรรจุภัณฑ์</label><select id="mPack"><option>ผ่าน</option><option>ไม่ผ่าน (ชำรุด)</option></select></div>
-      <div class="field"><label>เอกสาร CoA</label><select id="mCoa"><option>ครบ</option><option>ไม่ครบ</option><option>ไม่ต้องมี</option></select></div>
-      <div class="field"><label>สถานะปล่อยคลัง</label><select id="mRel"><option>พร้อมใช้</option><option>Quarantine (รอผล QC)</option><option>ปฏิเสธรับ</option></select></div>
-    </div>
-    <div class="toolbar">
-      <div class="field" style="flex:2"><label>ลิงก์เอกสาร CoA / รูปใบส่งของ (Google Drive)</label><input id="mDoc" placeholder="วางลิงก์ Google Drive (ถ้ามี)"></div>
-      <div class="field" style="min-width:130px"><label>ประเภท</label><label style="display:flex;align-items:center;gap:6px;padding-top:6px"><input id="mFree" type="checkbox" style="width:auto"> ของแถม (0 บ.)</label></div>
-    </div>
-    <div style="display:flex;gap:8px;justify-content:flex-end">
-      <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
-      <button class="btn btn-green" onclick="submitReceive(${poIdx})">บันทึกตรวจรับ</button>
+    <details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px">
+      <summary style="cursor:pointer;font-weight:600;color:#475569">ตัวเลือกเพิ่มเติม (ค่าเริ่มต้น: วันนี้ / สภาพผ่าน / CoA ครบ / พร้อมใช้)</summary>
+      <div class="toolbar" style="margin-top:10px">
+        <div class="field"><label>วันที่รับจริง</label><input id="mDate" type="date" value="${todayIso()}"></div>
+        <div class="field"><label>อุณหภูมิขณะรับ (°C)</label><input id="mTemp" placeholder="เช่น 2-8 °C หรือ RT"></div>
+        <div class="field"><label>สภาพบรรจุภัณฑ์</label><select id="mPack"><option>ผ่าน</option><option>ไม่ผ่าน (ชำรุด)</option></select></div>
+        <div class="field"><label>เอกสาร CoA</label><select id="mCoa"><option>ครบ</option><option>ไม่ครบ</option><option>ไม่ต้องมี</option></select></div>
+        <div class="field"><label>สถานะปล่อยคลัง</label><select id="mRel"><option>พร้อมใช้</option><option>Quarantine (รอผล QC)</option><option>ปฏิเสธรับ</option></select></div>
+      </div>
+      <div class="toolbar" style="margin-bottom:0">
+        <div class="field" style="flex:2"><label>ลิงก์เอกสาร CoA / รูปใบส่งของ (Google Drive)</label><input id="mDoc" placeholder="วางลิงก์ Google Drive (ถ้ามี)"></div>
+        <div class="field" style="min-width:130px"><label>ประเภท</label><label style="display:flex;align-items:center;gap:6px;padding-top:6px"><input id="mFree" type="checkbox" style="width:auto"> ของแถม (0 บ.)</label></div>
+      </div>
+    </details>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="stopLiveCamera();closeModal()">ยกเลิก</button>
+      <button class="btn btn-green" style="padding:11px 20px;font-size:15px" onclick="stopLiveCamera();submitReceive(${poIdx})">✔ ยืนยันข้อมูล & บันทึกตรวจรับ</button>
     </div>`;
   document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+let _camStream = null;
+
+async function startLiveCamera(maxRem) {
+  const wrap = document.getElementById('liveCamWrap');
+  const video = document.getElementById('camVideo');
+  const stEl = document.getElementById('ocrStatus');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    stEl.innerText = '⚠️ เบราว์เซอร์นี้ไม่รองรับเปิดกล้องสด (กรุณาใช้ปุ่ม เลือกไฟล์รูป แทน)';
+    return;
+  }
+  try {
+    stopLiveCamera();
+    _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    video.srcObject = _camStream;
+    wrap.style.display = 'block';
+    stEl.innerText = 'กล้องพร้อมแล้ว เล็งที่ใบส่งของหรือฉลากแล้วกดถ่ายรูป';
+  } catch (err) {
+    stEl.innerText = '⚠️ ไม่สามารถเปิดกล้องได้: ' + err.message;
+  }
+}
+
+function stopLiveCamera() {
+  if (_camStream) {
+    _camStream.getTracks().forEach(t => t.stop());
+    _camStream = null;
+  }
+  const wrap = document.getElementById('liveCamWrap');
+  if (wrap) wrap.style.display = 'none';
+}
+
+function captureLivePhoto(maxRem) {
+  const video = document.getElementById('camVideo');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth || 1280;
+  canvas.height = video.videoHeight || 720;
+  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+  stopLiveCamera();
+  processImageForOCR(dataUrl.split(',')[1], 'image/jpeg', dataUrl, maxRem);
+}
+
+async function scanInvoicePhoto(input, maxRem) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const dataUrl = await new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(rd.result);
+    rd.onerror = rej;
+    rd.readAsDataURL(file);
+  });
+  processImageForOCR(dataUrl.split(',')[1], file.type || 'image/jpeg', dataUrl, maxRem);
+}
+
+async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
+  const stEl = document.getElementById('ocrStatus');
+  const prev = document.getElementById('capturedPreview');
+  if (prev) { prev.src = previewUrl; prev.style.display = 'block'; }
+  if (!STATE.geminiKey) {
+    stEl.innerHTML = '⚠️ ถ่าย/เลือกรูปแล้ว (ใส่ Gemini API Key ในปุ่มตั้งค่าเพื่อเปิดอ่านข้อมูลอัตโนมัติ)';
+    return;
+  }
+  stEl.innerText = '⏳ กำลังอ่านและแยกข้อมูลจากรูปด้วย AI...';
+  try {
+    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only: {"invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":null,"temp":""}. Leave empty string if not visible.';
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: b64 } }] }] })
+    });
+    const data = await resp.json();
+    const txt = (data.candidates && data.candidates[0].content.parts[0].text) || '{}';
+    const jsonStr = txt.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(jsonStr);
+    if (parsed.invoiceNo) document.getElementById('mInv').value = parsed.invoiceNo;
+    if (parsed.lot) document.getElementById('mLot').value = parsed.lot;
+    if (parsed.expDate) document.getElementById('mExp').value = parsed.expDate;
+    if (parsed.qty && Number(parsed.qty) <= maxRem) document.getElementById('mQty').value = Number(parsed.qty);
+    if (parsed.temp) document.getElementById('mTemp').value = parsed.temp;
+    stEl.innerHTML = '✔ แยกข้อมูลลงช่องให้แล้ว กรุณาตรวจสอบความถูกต้องแล้วกด "ยืนยันข้อมูล & บันทึกตรวจรับ"';
+  } catch (err) {
+    stEl.innerText = '⚠️ อ่านรูปไม่สำเร็จ กรุณากรอกข้อมูลด้วยตนเอง (' + err.message + ')';
+  }
 }
 
 function submitReceive(poIdx) {
@@ -667,7 +1116,7 @@ function openEvalModal(delivIdx) {
     <p>รอบส่งวันที่ <b>${toThaiShort(d.recDate)}</b> | บิล: <b>${d.invoiceNo}</b> | รายการ: ${d.items.join(', ')}</p>
     <div class="toolbar">
       <div class="field"><label>เลขที่บิล (Invoice)</label><input id="fInv" value="${d.invoiceNo}"></div>
-      <div class="field"><label>ผู้ประเมิน</label><input id="fUser" value="${STATE.currentUser.name}"></div>
+      <div class="field"><label>ผู้ประเมิน (ฟิกชื่อหัวหน้า)</label><input id="fUser" value="${HEAD_FIXED_NAME}" readonly style="background:#f1f5f9"></div>
     </div>
     <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -787,7 +1236,8 @@ function printFLab91(idx) {
 
       <div style="margin-top:18px;text-align:center">
         <div>ผู้ประเมิน ................................................................. (หัวหน้าห้องปฏิบัติการ)</div>
-        <div style="margin-top:4px">( ${e.evaluator} )</div>
+        <div style="margin-top:4px">( ${HEAD_FIXED_NAME} )</div>
+        <div style="margin-top:4px">ตำแหน่ง ${HEAD_FIXED_POS}</div>
         <div style="margin-top:4px">วันที่ &nbsp; ${toThaiLong(e.evalDate)}</div>
       </div>
     </div>
@@ -894,7 +1344,7 @@ function initLoginGate() {
 function onSelectLoginUser() {
   const idx = document.getElementById('loginUserSelect').value;
   const u = STATE.users[idx];
-  if (u) document.getElementById('loginPosition').value = u.position || '-';
+  if (u) document.getElementById('loginPosition').value = `${u.position || '-'} (${u.systemRole || roleLabel(u.role)})`;
 }
 
 function submitLogin() {
@@ -966,8 +1416,11 @@ function openSettings() {
       <div class="field" style="flex:2"><label>Apps Script Web App URL (เว้นว่าง = โหมดทดลอง Local)</label>
         <input id="sApi" value="${STATE.apiUrl || ''}" placeholder="https://script.google.com/macros/s/.../exec">
       </div>
-      <div class="field"><label>API Secret (ถ้าตั้งใน B5 ของชีตตั้งค่า)</label>
+      <div class="field"><label>API Secret (ถ้าตั้งใน B5)</label>
         <input id="sSec" value="${STATE.apiSecret || ''}" placeholder="เว้นว่างถ้าไม่ได้ตั้ง">
+      </div>
+      <div class="field"><label>Gemini API Key (สำหรับอ่านรูปใบส่งของ)</label>
+        <input id="sGem" type="password" value="${STATE.geminiKey || ''}" placeholder="AIza... (ไม่บังคับ)">
       </div>
     </div>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">
@@ -1016,6 +1469,7 @@ function deleteUser(idx) {
 function saveSettings() {
   STATE.apiUrl = document.getElementById('sApi').value.trim();
   STATE.apiSecret = document.getElementById('sSec').value.trim();
+  STATE.geminiKey = document.getElementById('sGem').value.trim();
   STATE.users.forEach((u, i) => {
     const inp = document.getElementById('upin_' + i);
     if (inp && inp.value.trim()) u.pin = inp.value.trim();
