@@ -917,6 +917,7 @@ function openReceiveModal(poIdx) {
         </div>
       </div>
       <img id="capturedPreview" style="display:none;margin-top:10px;max-width:100%;max-height:180px;border-radius:10px;border:1px solid #cbd5e1">
+      <div id="ocrMismatchWarn" style="display:none;margin-top:10px;background:#fef2f2;border:2px solid #dc2626;border-radius:8px;padding:10px 12px;font-size:13.5px;color:#991b1b;font-weight:600"></div>
       <div id="ocrSummaryBox" style="display:none;margin-top:10px;background:#ecfdf5;border:1px solid #10b981;border-radius:8px;padding:10px;font-size:13px;color:#065f46"></div>
     </div>
     <div class="toolbar">
@@ -925,7 +926,7 @@ function openReceiveModal(poIdx) {
       <div class="field"><label>Lot No.</label><input id="mLot" placeholder="ระบุ Lot"></div>
       <div class="field"><label>วันหมดอายุ</label><input id="mExp" type="date"></div>
     </div>
-    <details style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px">
+    <details open style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:14px">
       <summary style="cursor:pointer;font-weight:600;color:#475569">ตัวเลือกเพิ่มเติม (ค่าเริ่มต้น: วันนี้ / สภาพผ่าน / CoA ครบ / พร้อมใช้)</summary>
       <div class="toolbar" style="margin-top:10px">
         <div class="field"><label>วันที่รับจริง</label><input id="mDate" type="date" value="${todayIso()}"></div>
@@ -944,6 +945,7 @@ function openReceiveModal(poIdx) {
       <button class="btn btn-outline" onclick="stopLiveCamera();closeModal()">ยกเลิก</button>
       <button class="btn btn-green" style="padding:11px 20px;font-size:15px" onclick="stopLiveCamera();submitReceive(${poIdx})">✔ ยืนยันข้อมูล & บันทึกตรวจรับ</button>
     </div>`;
+  window._ocrMismatch = false;
   window._ocrCtx = {
     rcvId: 'RCV-2570-' + String(STATE.receives.length + 1).padStart(3, '0'),
     poId: p.poId,
@@ -1019,7 +1021,7 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
   }
   stEl.innerText = '⏳ กำลังอ่านและแยกข้อมูลจากรูปด้วย AI...';
   try {
-    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" if not found, do not guess; convert any Thai Buddhist Era year 25xx to Gregorian 20xx by subtracting 543): {"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":"","vendorAddr":"","vendorTel":"","vendorRep":"","vendorRepTel":""}.';
+    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" or [] if not found, do not guess; if a date has a 2-digit Thai Buddhist Era year like 69 or 68 e.g. 06/12/69 or 69-08-01, convert 2569=2026 and 2568=2025; current year is 2026, never output 2021 unless the document explicitly says 2021 or 2564): {"itemNames":[],"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":"","vendorAddr":"","vendorTel":"","vendorRep":"","vendorRepTel":""}.';
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1047,6 +1049,31 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
     };
 
     const ctx = window._ocrCtx || {};
+    window._ocrMismatch = false;
+    const warnBox = document.getElementById('ocrMismatchWarn');
+    const warnMsgs = [];
+    const expectedRaw = (ctx.name || '').toLowerCase();
+    const expectedTokens = expectedRaw.split(/[\s,()/\-]+/).filter(t => t.length >= 2 && !['เครื่อง', 'mindray', 'bs', '600m', 'bs-600m', 'น้ำยา', 'ชุด', 'kit', 'test', 'reagent'].includes(t));
+    const ocrItemsArr = Array.isArray(parsed.itemNames) ? parsed.itemNames : (parsed.itemNames ? [String(parsed.itemNames)] : []);
+    const ocrItemsStr = ocrItemsArr.join(' ').toLowerCase();
+    const matched = expectedTokens.length === 0 || expectedTokens.some(t => ocrItemsStr.includes(t));
+    if (ocrItemsArr.length > 0 && !matched) {
+      window._ocrMismatch = true;
+      warnMsgs.push(`🚨 <b>Poka-Yoke เตือนรายการไม่ตรงกับออเดอร์!</b><br>ออเดอร์นี้สั่ง: <b>${ctx.name}</b><br>แต่ในรูปบิลอ่านได้: <b>${ocrItemsArr.join(', ')}</b><br><small>กรุณาตรวจสอบว่าเลือกรายการ PO หรือหยิบรูปบิลผิดหรือไม่</small>`);
+    }
+    if (parsed.recDate && parsed.recDate < '2025-01-01') {
+      warnMsgs.push(`⚠️ <b>วันที่รับจริงที่อ่านได้ (${parsed.recDate}) ดูเก่าผิดปกติ</b> กรุณาตรวจสอบและแก้ไขในช่อง "วันที่รับจริง" ด้านล่างก่อนบันทึก`);
+    }
+    if (warnBox) {
+      if (warnMsgs.length > 0) {
+        warnBox.style.display = 'block';
+        warnBox.innerHTML = warnMsgs.join('<hr style="border:none;border-top:1px dashed #fca5a5;margin:6px 0">');
+      } else {
+        warnBox.style.display = 'none';
+        warnBox.innerHTML = '';
+      }
+    }
+
     const fields18 = [
       ['RCV_ID', ctx.rcvId || ''],
       ['PO_ID', ctx.poId || ''],
@@ -1058,6 +1085,7 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
       ['โทรผู้ขาย / ผู้แทน (จากบิล)', [parsed.vendorTel, parsed.vendorRep, parsed.vendorRepTel].filter(Boolean).join(' | ')],
       ['Item_ID', ctx.itemId || ''],
       ['ชื่อน้ำยา (อัตโนมัติ)', ctx.name || ''],
+      ['รายการที่อ่านได้จากบิล', ocrItemsArr.join(', ')],
       ['Lot No.', parsed.lot || ''],
       ['วันหมดอายุ', parsed.expDate || ''],
       ['จำนวนรับรอบนี้', parsed.qty || ''],
@@ -1088,6 +1116,7 @@ function submitReceive(poIdx) {
   const rem = p.ordered - p.received;
   const qty = Number(document.getElementById('mQty').value);
   if (qty <= 0 || qty > rem) return alert(`❌ Poka-Yoke: จำนวนรับ (${qty}) ต้องอยู่ระหว่าง 1 ถึง ${rem}`);
+  if (window._ocrMismatch && !confirm(`🚨 Poka-Yoke: รายการสินค้าในบิลที่ถ่ายไม่ตรงกับออเดอร์ที่เลือก (${p.name})!\nยืนยันว่าต้องการรับเข้าจริงหรือไม่?`)) return;
   if (!confirm(`ยืนยันการตรวจรับ ${p.name} จำนวน ${qty} (บิล: ${document.getElementById('mInv').value.trim() || '-'}) ใช่หรือไม่?\n(กด "ยกเลิก" หากกดผิด)`)) return;
 
   const rel = document.getElementById('mRel').value;
@@ -1241,18 +1270,33 @@ function renderEvalTab() {
       <td class="center"><button class="btn btn-amber" onclick="openEvalModal(${idx})">ประเมินรอบนี้ (F-LAB-91)</button></td>
     </tr>`).join('');
 
-  const evalRows = STATE.evals.map((e, i) => `
-    <tr><td>${e.evalId}</td><td>${e.poId}</td><td>${e.vendorName}</td><td>${toThaiShort(e.recDate)}</td><td>${e.invoiceNo}</td>
-    <td class="center"><b>${e.pct}%</b></td>
-    <td class="center"><span class="badge ${e.result==='ผ่าน'?'b-ok':'b-red'}">${e.result}</span></td>
+  const evalRows = STATE.evals.map((e, i) => {
+    const vObj = STATE.vendors.find(v => v.vendorId === e.vendorName || v.name === e.vendorName);
+    const vDisp = vObj ? vObj.name : e.vendorName;
+    let pct = e.pct;
+    let res = e.result;
+    if ((!res || Number(pct) === 0) && Array.isArray(e.criteria) && e.criteria.length > 0) {
+      const passC = e.criteria.filter(c => c === 'ผ่าน').length;
+      const failC = e.criteria.filter(c => c === 'ไม่ผ่าน').length;
+      const tot = passC + failC;
+      if (tot > 0) {
+        pct = ((passC / tot) * 100).toFixed(2);
+        res = Number(pct) > 80 ? 'ผ่าน' : 'ไม่ผ่าน';
+      }
+    }
+    return `
+    <tr><td>${e.evalId}</td><td>${e.poId}</td><td>${vDisp}</td><td>${toThaiShort(e.recDate)}</td><td>${e.invoiceNo}</td>
+    <td class="center"><b>${pct}%</b></td>
+    <td class="center"><span class="badge ${res==='ผ่าน'?'b-ok':'b-red'}">${res || '-'}</span></td>
     <td class="center">
       <button class="btn" onclick="printFLab91(${i})">🖨️ พิมพ์ F-LAB-91 (A4)</button>
       <button class="btn btn-outline" style="margin-left:4px" onclick="openEditEvalModal(${i})">แก้ไข</button>
-    </td></tr>`).join('');
+    </td></tr>`;
+  }).join('');
 
   // Annual AVL Summary per Vendor
   const avlRows = STATE.vendors.map(v => {
-    const vEvals = STATE.evals.filter(e => e.vendorName === v.name);
+    const vEvals = STATE.evals.filter(e => e.vendorName === v.name || e.vendorName === v.vendorId);
     if (!vEvals.length) return `<tr><td>${v.vendorId}</td><td>${v.name}</td><td class="center">0</td><td class="center">-</td><td class="center"><span class="badge b-blue">รอประเมิน</span></td></tr>`;
     const avg = (vEvals.reduce((s, e) => s + Number(e.pct || 0), 0) / vEvals.length).toFixed(2);
     const pass = Number(avg) > 80;
