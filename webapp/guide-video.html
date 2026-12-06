@@ -3,99 +3,128 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>วิดีโอแนะนำระบบคลัง & จัดซื้อ-ตรวจรับ LAB | รพ.โนนสะอาด</title>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <title>การนำเสนอระบบบริหารจัดการคลังและจัดซื้อวัสดุวิทยาศาสตร์การแพทย์ | โรงพยาบาลโนนสะอาด</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: 'Sarabun', sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      background: linear-gradient(135deg, #e0f7fa 0%, #f0fdf4 45%, #fefce8 100%);
+      color: #0f172a;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 18px;
     }
     .player-wrap {
       width: 100%;
-      max-width: 1040px;
-      background: #1e293b;
-      border-radius: 20px;
+      max-width: 1080px;
+      background: #ffffff;
+      border-radius: 26px;
       overflow: hidden;
-      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
-      border: 1px solid #334155;
+      box-shadow: 0 24px 64px rgba(13, 148, 136, 0.16), 0 6px 20px rgba(2, 132, 199, 0.08);
+      border: 2px solid #bae6fd;
     }
     .stage {
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      min-height: 360px;
-      background: linear-gradient(135deg, #0f766e 0%, #0284c7 60%, #0f172a 100%);
+      min-height: 410px;
+      background: linear-gradient(135deg, #ecfeff 0%, #f0fdfa 50%, #fffbeb 100%);
       overflow: hidden;
       display: flex;
       flex-direction: column;
       justify-content: center;
-      padding: 36px 48px 72px 48px;
+      padding: 34px 48px 82px 48px;
     }
-    .bg-orb {
+    .bg-bubble {
       position: absolute;
       border-radius: 50%;
-      filter: blur(60px);
-      opacity: 0.28;
       pointer-events: none;
+      opacity: 0.55;
+      animation: floatSlow 9s ease-in-out infinite;
     }
-    .orb1 { width: 320px; height: 320px; background: #2dd4bf; top: -80px; right: -60px; }
-    .orb2 { width: 280px; height: 280px; background: #38bdf8; bottom: -80px; left: -60px; }
+    .b1 { width: 280px; height: 280px; background: radial-gradient(circle, #99f6e4, transparent 70%); top: -70px; right: -40px; }
+    .b2 { width: 260px; height: 260px; background: radial-gradient(circle, #bae6fd, transparent 70%); bottom: -70px; left: -50px; animation-delay: 2s; }
+    .b3 { width: 170px; height: 170px; background: radial-gradient(circle, #fde68a, transparent 70%); top: 18%; right: 24%; animation-delay: 4s; }
 
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-12px) scale(1.04); }
+    }
+
+    .scene-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+      z-index: 2;
+    }
     .scene-badge {
-      display: inline-block;
-      background: rgba(255, 255, 255, 0.16);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 4px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: linear-gradient(135deg, #ccfbf1, #e0f2fe);
+      border: 1.5px solid #5eead4;
+      color: #0f766e;
+      padding: 5px 15px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: 13.5px;
       font-weight: 700;
-      letter-spacing: 0.4px;
-      margin-bottom: 12px;
-      width: fit-content;
-      backdrop-filter: blur(8px);
+    }
+    .org-pill {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #0369a1;
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #bae6fd;
+      padding: 4px 12px;
+      border-radius: 999px;
     }
     .scene-title {
-      font-size: clamp(22px, 3.2vw, 38px);
+      font-size: clamp(22px, 3vw, 35px);
       font-weight: 800;
-      margin: 0 0 12px 0;
-      line-height: 1.25;
-      text-shadow: 0 2px 10px rgba(0,0,0,0.25);
+      margin: 0 0 10px 0;
+      line-height: 1.3;
+      color: #0f172a;
+      z-index: 2;
     }
     .scene-sub {
-      font-size: clamp(14px, 1.5vw, 18px);
-      color: #e2e8f0;
-      margin: 0 0 22px 0;
-      max-width: 820px;
-      line-height: 1.55;
+      font-size: clamp(14.5px, 1.45vw, 17.5px);
+      color: #334155;
+      margin: 0 0 20px 0;
+      max-width: 880px;
+      line-height: 1.6;
+      z-index: 2;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 14px;
       z-index: 2;
     }
     .card {
-      background: rgba(15, 23, 42, 0.56);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid #e2e8f0;
+      border-top: 4px solid #14b8a6;
+      border-radius: 16px;
       padding: 16px 18px;
-      backdrop-filter: blur(10px);
-      animation: fadeUp 0.45s ease both;
+      box-shadow: 0 8px 22px rgba(15, 118, 110, 0.08);
+      animation: fadeUp 0.5s ease both;
     }
-    .card:nth-child(2) { animation-delay: 0.08s; }
-    .card:nth-child(3) { animation-delay: 0.16s; }
-    .card:nth-child(4) { animation-delay: 0.24s; }
-    .card h4 { margin: 0 0 6px 0; font-size: 16px; color: #5eead4; }
-    .card p { margin: 0; font-size: 14px; color: #e2e8f0; line-height: 1.5; }
+    .card:nth-child(2) { border-top-color: #0ea5e9; animation-delay: 0.1s; }
+    .card:nth-child(3) { border-top-color: #f59e0b; animation-delay: 0.2s; }
+    .card:nth-child(4) { border-top-color: #ec4899; animation-delay: 0.3s; }
+    .card h4 { margin: 0 0 6px 0; font-size: 16px; font-weight: 700; color: #0f766e; }
+    .card:nth-child(2) h4 { color: #0369a1; }
+    .card:nth-child(3) h4 { color: #b45309; }
+    .card:nth-child(4) h4 { color: #be185d; }
+    .card p { margin: 0; font-size: 14px; color: #334155; line-height: 1.55; }
 
     .flow-row {
       display: flex;
@@ -105,49 +134,53 @@
       z-index: 2;
     }
     .flow-step {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid #5eead4;
-      border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 14px;
-      font-weight: 600;
-      animation: fadeUp 0.4s ease both;
+      background: #ffffff;
+      border: 2px solid #2dd4bf;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #0f766e;
+      box-shadow: 0 6px 16px rgba(13, 148, 136, 0.1);
+      animation: fadeUp 0.45s ease both;
     }
-    .flow-arrow { font-size: 18px; color: #99f6e4; font-weight: 800; }
+    .flow-arrow { font-size: 20px; color: #0284c7; font-weight: 800; }
 
     .subtitle-bar {
       position: absolute;
       left: 24px;
       right: 24px;
       bottom: 14px;
-      background: rgba(15, 23, 42, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 10px;
-      padding: 9px 16px;
-      font-size: clamp(13px, 1.3vw, 15.5px);
-      color: #f8fafc;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 9px 18px;
+      font-size: clamp(13.5px, 1.3vw, 15.5px);
+      font-weight: 500;
+      color: #0f172a;
       text-align: center;
-      line-height: 1.45;
+      line-height: 1.5;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
       z-index: 3;
     }
 
     @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(14px); }
+      from { opacity: 0; transform: translateY(12px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
     .controls {
-      background: #0f172a;
-      padding: 12px 18px;
-      border-top: 1px solid #334155;
+      background: #f8fafc;
+      padding: 12px 20px;
+      border-top: 1px solid #e2e8f0;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
     .progress-track {
       width: 100%;
-      height: 7px;
-      background: #334155;
+      height: 8px;
+      background: #e2e8f0;
       border-radius: 999px;
       overflow: hidden;
       cursor: pointer;
@@ -155,7 +188,7 @@
     .progress-fill {
       height: 100%;
       width: 0%;
-      background: linear-gradient(90deg, #14b8a6, #38bdf8);
+      background: linear-gradient(90deg, #14b8a6, #0ea5e9, #f59e0b);
       transition: width 0.25s linear;
     }
     .btn-row {
@@ -170,65 +203,73 @@
       font-family: inherit;
       font-size: 14px;
       font-weight: 600;
-      border: 1px solid #475569;
-      background: #1e293b;
-      color: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
       padding: 7px 14px;
-      border-radius: 9px;
+      border-radius: 10px;
       cursor: pointer;
       transition: 0.15s;
     }
-    button:hover { background: #334155; }
-    button.primary { background: #0d9488; border-color: #14b8a6; }
-    button.primary:hover { background: #0f766e; }
+    button:hover { background: #f1f5f9; border-color: #94a3b8; }
+    button.primary {
+      background: linear-gradient(135deg, #0d9488, #0284c7);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+    }
+    button.primary:hover { opacity: 0.94; }
     .chapters {
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
-      padding: 10px 18px 14px 18px;
-      background: #1e293b;
-      border-top: 1px solid #334155;
+      padding: 10px 20px 14px 20px;
+      background: #ffffff;
+      border-top: 1px solid #e2e8f0;
     }
     .chap-btn {
       font-size: 12.5px;
-      padding: 5px 10px;
+      padding: 5px 12px;
       border-radius: 999px;
-      background: #0f172a;
-      border-color: #334155;
-      color: #cbd5e1;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      color: #475569;
     }
     .chap-btn.active {
-      background: #0d9488;
-      border-color: #2dd4bf;
-      color: #fff;
+      background: #ccfbf1;
+      border-color: #14b8a6;
+      color: #0f766e;
+      font-weight: 700;
     }
     @media (max-width: 680px) {
-      .stage { aspect-ratio: auto; min-height: 440px; padding: 20px 18px 80px 18px; }
+      .stage { aspect-ratio: auto; min-height: 460px; padding: 20px 16px 90px 16px; }
     }
   </style>
 </head>
 <body>
   <div class="player-wrap" id="playerWrap">
     <div class="stage" id="stage">
-      <div class="bg-orb orb1"></div>
-      <div class="bg-orb orb2"></div>
+      <div class="bg-bubble b1"></div>
+      <div class="bg-bubble b2"></div>
+      <div class="bg-bubble b3"></div>
       <div id="sceneContent"></div>
-      <div class="subtitle-bar" id="subtitleBar">กด ▶ เล่นวิดีโอ เพื่อเริ่มรับชมพร้อมเสียงบรรยายภาษาไทย</div>
+      <div class="subtitle-bar" id="subtitleBar">กดปุ่ม "▶ เล่นวิดีโอนำเสนอ" เพื่อรับชมพร้อมเสียงบรรยายภาษาไทยและดนตรีคลอเบาๆ</div>
     </div>
 
     <div class="controls">
       <div class="progress-track" onclick="seekByBar(event)"><div class="progress-fill" id="progressFill"></div></div>
       <div class="btn-row">
         <div class="btn-group">
-          <button class="primary" id="playBtn" onclick="togglePlay()">▶ เล่นวิดีโอ</button>
+          <button class="primary" id="playBtn" onclick="togglePlay()">▶ เล่นวิดีโอนำเสนอ</button>
           <button onclick="prevScene()">⏮ ก่อนหน้า</button>
           <button onclick="nextScene()">ถัดไป ⏭</button>
-          <span id="timeLabel" style="font-size:13px;color:#94a3b8;margin-left:6px">บทที่ 1 / 8</span>
+          <span id="timeLabel" style="font-size:13.5px;color:#475569;font-weight:600;margin-left:6px">บทที่ 1 / 8</span>
         </div>
         <div class="btn-group">
+          <button id="musicBtn" onclick="toggleMusic()">🎵 เพลงคลอ: เปิด</button>
           <button id="voiceBtn" onclick="toggleVoice()">🔊 เสียงบรรยาย: เปิด</button>
           <button onclick="toggleFull()">⛶ เต็มจอ</button>
-          <button onclick="window.open('index.html','_blank')" style="border-color:#38bdf8;color:#7dd3fc">เปิดระบบจริง ↗</button>
+          <button onclick="window.open('index.html','_blank')" style="border-color:#0284c7;color:#0369a1;background:#e0f2fe">เปิดระบบจริง ↗</button>
         </div>
       </div>
     </div>
@@ -239,105 +280,179 @@
   <script>
     const SCENES = [
       {
-        tab: '1. ระบบนี้คืออะไร',
+        tab: '1. แนะนำระบบ',
         badge: 'บทที่ 1 / 8 • ภาพรวมระบบ',
-        title: 'ระบบคลัง & จัดซื้อ–ตรวจรับ–ประเมินผู้ขาย LAB',
-        sub: 'กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด — ออกแบบเพื่อการสื่อสารและติดตามงานจัดซื้อระหว่าง "ผู้รับผิดชอบคลัง" และ "หัวหน้ากลุ่มงาน" อย่างเป็นระบบ',
+        title: 'ระบบบริหารจัดการคลังและจัดซื้อ–ตรวจรับวัสดุวิทยาศาสตร์การแพทย์',
+        sub: 'พัฒนาขึ้นสำหรับกลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด เพื่อเชื่อมโยงการทำงานระหว่างผู้รับผิดชอบคลังและหัวหน้ากลุ่มงานอย่างเป็นระบบ โปร่งใส และตรวจสอบย้อนหลังได้',
         cards: [
-          { h: '🎯 แยกเฉพาะงานจัดซื้อ-ตรวจรับ', p: 'ดึงยอดคงเหลือมาจากไฟล์คลังหลัก ไม่ปะปนกับระบบเบิกจ่ายเดิม ทำให้ใช้งานง่ายเดือนละครั้งหรือเมื่อมีของเข้า' },
-          { h: '☁️ เชื่อม Google Sheets เรียลไทม์', p: 'ทำงานได้ทั้งบนคอมพิวเตอร์และมือถือ ข้อมูลซิงก์ตรงกันทุกเครื่อง พร้อมระบบสำรองคิวเมื่อเน็ตหลุด' },
-          { h: '🔒 ปลอดภัยตามมาตรฐาน', p: 'ล็อกอินด้วย PIN เข้ารหัส SHA-256 และบันทึกประวัติย้อนหลัง (Audit Log) ทุกขั้นตอน' }
+          { h: '🎯 แยกเฉพาะงานจัดซื้อและตรวจรับ', p: 'ดึงยอดคงเหลือมาจากไฟล์คลังหลักโดยตรง ไม่ปะปนกับระบบเบิกจ่ายประจำวัน ทำให้ใช้งานสะดวกและไม่ซับซ้อน' },
+          { h: '☁️ เชื่อมต่อ Google Sheets แบบเรียลไทม์', p: 'ใช้งานได้ทั้งบนคอมพิวเตอร์และโทรศัพท์มือถือ พร้อมระบบสำรองข้อมูลค้างส่งอัตโนมัติเมื่อสัญญาณอินเทอร์เน็ตขัดข้อง' },
+          { h: '🔒 ความปลอดภัยของข้อมูล', p: 'เข้าสู่ระบบด้วยรหัส PIN ที่เข้ารหัสแบบ SHA-256 และบันทึกประวัติการปฏิบัติงานทุกขั้นตอนใน Audit Log' }
         ],
-        narration: 'ยินดีต้อนรับสู่วิดีโอแนะนำ ระบบคลังและจัดซื้อ ตรวจรับ ประเมินผู้ขาย กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด ระบบนี้สร้างขึ้นเพื่อเป็นตัวกลางสื่อสารระหว่างผู้รับผิดชอบคลังกับหัวหน้ากลุ่มงาน ให้ติดตามการสั่งซื้อและตรวจรับได้อย่างแม่นยำ โดยแยกออกจากระบบเบิกจ่ายเดิมเพื่อความคล่องตัวครับ'
+        speech: [
+          'สวัสดีครับ ขอต้อนรับเข้าสู่การนำเสนอ ระบบบริหารจัดการคลัง และจัดซื้อ ตรวจรับ วัสดุวิทยาศาสตร์การแพทย์ ของกลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาดครับ',
+          'ระบบนี้ถูกออกแบบมาเพื่อช่วยสื่อสารและติดตามงานระหว่างผู้รับผิดชอบคลัง กับหัวหน้ากลุ่มงานอย่างเป็นระบบ โดยแยกออกจากระบบเบิกจ่ายเดิม เพื่อความคล่องตัวในการใช้งานครับ'
+        ]
       },
       {
-        tab: '2. วัตถุประสงค์ & ประโยชน์',
-        badge: 'บทที่ 2 / 8 • วัตถุประสงค์และวิธีช่วยงาน',
-        title: 'ระบบนี้ช่วยแก้ปัญหาอะไรบ้าง?',
-        sub: 'เปลี่ยนจากการเช็กชีตและทักถามในแชท มาเป็นขั้นตอนมาตรฐานเดียวกันทั้งทีม',
+        tab: '2. วัตถุประสงค์',
+        badge: 'บทที่ 2 / 8 • วัตถุประสงค์และประโยชน์ที่ได้รับ',
+        title: 'วัตถุประสงค์และจุดเด่นในการช่วยลดภาระงาน',
+        sub: 'ยกระดับการทำงานจากเอกสารกระดาษและการติดตามผ่านแชท มาสู่ระบบมาตรฐานที่ช่วยลดความผิดพลาดของบุคลากร',
         cards: [
-          { h: '📉 กันสั่งซื้อซ้ำซ้อน', p: 'คำนวณยอดสุทธิจาก (คงเหลือ + ค้างรับจาก PO) อัตโนมัติ รู้ทันทีว่าตัวไหนหมดหรือควรเติม' },
-          { h: '📷 ลดเวลาคีย์มือด้วย AI', p: 'ถ่ายรูปใบส่งของให้ Gemini อ่านเลขบิล, Lot, วันหมดอายุ และชื่อผู้แทนจำหน่ายลงช่องกรอกทันที' },
-          { h: '🛡️ Poka-Yoke กันรับผิด', p: 'เตือนทันทีถ้ารูปบิลที่ถ่ายไม่ตรงกับรายการน้ำยาใน PO หรือวันที่อ่านดูเก่าผิดปกติ' },
-          { h: '💬 แจ้งเตือน LINE OA', p: 'ส่งสรุปฉบับย่อเข้า LINE ทันทีเมื่อมีขอซื้อ PR, อนุมัติ PO, ตรวจรับของ และผล QC' }
+          { h: '📉 ป้องกันการสั่งซื้อซ้ำซ้อน', p: 'คำนวณยอดคงเหลือสุทธิจากยอดคงเหลือจริงรวมกับยอดค้างรับตามใบสั่งซื้อ ทำให้ทราบทันทีว่าน้ำยาใดควรสั่งเติม' },
+          { h: '📷 ลดการพิมพ์ข้อมูลด้วย AI', p: 'ใช้กล้องถ่ายภาพใบส่งของหรือฉลากกล่องน้ำยา เพื่อให้ระบบอ่านเลขที่ใบส่งของ หมายเลขรุ่น และวันหมดอายุให้อัตโนมัติ' },
+          { h: '🛡️ ระบบป้องกันความผิดพลาด', p: 'ตรวจสอบชื่อน้ำยาบนใบส่งของเทียบกับใบสั่งซื้อ หากพบรายการไม่ตรงกัน ระบบจะแจ้งเตือนทันทีก่อนบันทึก' },
+          { h: '💬 แจ้งเตือนผ่าน LINE OA', p: 'ส่งสรุปข้อความสั้นที่อ่านเข้าใจง่ายเข้าสู่ LINE OA ของห้องปฏิบัติการ พร้อมลิงก์สำหรับเปิดดำเนินการต่อได้ทันที' }
         ],
-        narration: 'วัตถุประสงค์หลักของระบบนี้ คือลดความผิดพลาดและงานเอกสารซ้ำซ้อนครับ ระบบจะคำนวณยอดค้างรับเพื่อป้องกันการสั่งซื้อซ้ำ ใช้เอไอช่วยอ่านใบส่งของ มีระบบเตือนหากหยิบบิลผิดออเดอร์ และส่งแจ้งเตือนแบบสั้นเข้าไลน์โอเอของห้องแล็บในทุกขั้นตอนสำคัญครับ'
+        speech: [
+          'วัตถุประสงค์หลักของระบบ คือช่วยลดภาระงานเอกสารที่ซ้ำซ้อน และลดโอกาสเกิดความผิดพลาดในการสั่งซื้อและตรวจรับครับ',
+          'ระบบจะคำนวณยอดค้างรับเพื่อป้องกันการสั่งซื้อซ้ำ ใช้กล้องถ่ายใบส่งของให้ระบบช่วยกรอกข้อมูล พร้อมแจ้งเตือนหากหยิบบิลผิดรายการ และส่งข้อความสรุปเข้าไลน์ของห้องแล็บในทุกขั้นตอนสำคัญครับ'
+        ]
       },
       {
-        tab: '3. บทบาทผู้ใช้งาน 3 บัญชี',
-        badge: 'บทที่ 3 / 8 • ผู้ใช้งานและสิทธิ์',
-        title: 'สิทธิ์การใช้งานของทั้ง 3 บัญชี',
-        sub: 'แบ่งหน้าที่ชัดเจน ตรวจสอบย้อนหลังได้ และเปลี่ยนรหัส PIN ของตัวเองได้ที่หน้าหลัก',
+        tab: '3. บทบาทผู้ใช้งาน',
+        badge: 'บทที่ 3 / 8 • สิทธิ์และหน้าที่ความรับผิดชอบ',
+        title: 'การแบ่งบทบาทผู้ใช้งานทั้ง 3 บัญชี',
+        sub: 'กำหนดขอบเขตสิทธิ์ชัดเจนตามโครงสร้างงานโรงพยาบาล พร้อมปุ่มเปลี่ยนรหัสผ่านส่วนตัวบนแถบเมนูหลัก',
         cards: [
-          { h: '👤 ผู้รับผิดชอบคลัง (U-01)', p: 'ดูรายงานคงคลัง, เสนอซื้อ (PR), ตรวจรับของ/ถ่ายรูปบิล, แก้ไขข้อมูลตรวจรับ และปลดผล QC' },
-          { h: '👩‍⚕️ หัวหน้ากลุ่มงาน (U-02)', p: 'อนุมัติจำนวนซื้อ, อนุมัติ/ไม่อนุมัติ PR, ปิดยอด PO, ประเมินผู้ขาย F-LAB-91 และช่วยตรวจรับแทนกรณีฉุกเฉินได้' },
-          { h: '⚙️ ผู้ดูแลระบบ (Admin)', p: 'ตั้งค่าเชื่อมต่อ Google Sheets, Gemini API Key, LINE OA, จัดการบัญชีผู้ใช้ และตรวจ Audit Log' }
+          { h: '👤 ผู้รับผิดชอบคลัง', p: 'ตรวจสอบยอดคงคลัง สร้างใบขอซื้อ ดำเนินการตรวจรับสินค้า ถ่ายภาพใบส่งของ แก้ไขข้อมูลตรวจรับ และบันทึกผลทวนสอบคุณภาพ' },
+          { h: '👩‍⚕️ หัวหน้ากลุ่มงาน', p: 'พิจารณาอนุมัติจำนวนสั่งซื้อ อนุมัติหรือไม่อนุมัติใบขอซื้อ ปิดยอดใบสั่งซื้อ ประเมินผู้ขาย และปฏิบัติหน้าที่ตรวจรับแทนในกรณีฉุกเฉินได้' },
+          { h: '⚙️ ผู้ดูแลระบบ (Admin)', p: 'ตั้งค่าการเชื่อมต่อ Google Sheets ตั้งค่า LINE OA จัดการรายชื่อผู้ใช้งาน และตรวจสอบประวัติย้อนหลังทั้งหมด' }
         ],
-        narration: 'ระบบแบ่งผู้ใช้งานออกเป็น 3 บทบาท ได้แก่ ผู้รับผิดชอบคลัง สำหรับเสนอซื้อและตรวจรับของ หัวหน้ากลุ่มงาน สำหรับอนุมัติใบขอซื้อและประเมินผู้ขาย โดยหัวหน้าสามารถช่วยตรวจรับแทนในกรณีฉุกเฉินได้ด้วย และผู้ดูแลระบบสำหรับตั้งค่าการเชื่อมต่อ ทั้ง 3 บัญชีสามารถกดปุ่มเปลี่ยนรหัสพินของตนเองได้ที่หน้าหลักครับ'
+        speech: [
+          'ระบบแบ่งผู้ใช้งานออกเป็น 3 บทบาทชัดเจน ได้แก่ ผู้รับผิดชอบคลัง สำหรับเสนอขอซื้อและตรวจรับสินค้า',
+          'หัวหน้ากลุ่มงาน สำหรับอนุมัติคำขอซื้อและประเมินผู้ขาย โดยสามารถช่วยตรวจรับแทนในกรณีฉุกเฉินได้ และผู้ดูแลระบบสำหรับตั้งค่าการเชื่อมต่อ ซึ่งทุกบัญชีสามารถเปลี่ยนรหัสผ่านของตนเองได้ที่หน้าหลักครับ'
+        ]
       },
       {
-        tab: '4. แท็บ 1: คงคลัง & ขอซื้อ',
-        badge: 'บทที่ 4 / 8 • แท็บที่ 1',
-        title: 'แท็บ 1: รายงานคงคลัง & เสนอซื้อ (PR)',
-        sub: 'ตรวจสอบยอดคงเหลือจากไฟล์คลังหลัก แยกตามกลุ่มงาน พร้อมสีสถานะชัดเจน',
+        tab: '4. แท็บ 1: คงคลังและขอซื้อ',
+        badge: 'บทที่ 4 / 8 • การใช้งานแท็บที่ 1',
+        title: 'แท็บที่ 1: รายงานคงคลังและเสนอขอซื้อ',
+        sub: 'แสดงภาพรวมน้ำยาและวัสดุทุกรายการจากไฟล์คลังหลัก แยกตามกลุ่มงาน พร้อมสีแสดงสถานะที่อ่านง่าย',
         cards: [
-          { h: '📊 ดูสถานะทั้งคลัง', p: 'แยกสี OK (เขียว), ควรเติมทันที (เหลือง), หมด (แดง), รอของจาก PO (ฟ้า) และกรองตามกลุ่มงานได้' },
-          { h: '✍️ เสนอซื้อ & อนุมัติยอด', p: 'ผู้รับผิดชอบใส่ยอดเสนอซื้อ ส่วนหัวหน้าปรับช่องอนุมัติจำนวนซื้อ และสั่งพิมพ์รายงาน A4 ได้เหมือนหน้าจอ' },
-          { h: '📋 ส่งใบขอซื้อ (PR)', p: 'ติ๊กเลือกรายการที่ต้องการสั่งซื้อ กดส่ง PR ระบบจะออกเลข PR และแจ้งเตือนเข้า LINE OA ทันที' }
+          { h: '📊 ติดตามสถานะคงคลัง', p: 'แสดงผลแยกเป็นสถานะปกติ ควรเติมทันที หมด หรือรอรับของจากใบสั่งซื้อ พร้อมตัวกรองแยกตามกลุ่มงาน' },
+          { h: '✍️ ปรับยอดและพิมพ์รายงาน', p: 'ผู้รับผิดชอบใส่ยอดเสนอซื้อ หัวหน้าปรับยอดอนุมัติ และสั่งพิมพ์รายงานขนาด A4 ที่มีหน้าตาเหมือนกันทั้งบนคอมพิวเตอร์และมือถือ' },
+          { h: '📋 ส่งใบขอซื้อ (PR)', p: 'เลือกรายการที่ต้องการสั่งซื้อแล้วกดส่งใบขอซื้อ ระบบจะออกเลขที่เอกสารให้อัตโนมัติและส่งแจ้งเตือนเข้า LINE OA ทันที' }
         ],
-        narration: 'ในแท็บที่ 1 รายงานคงคลังและเสนอซื้อ ระบบจะดึงยอดคงเหลือจากไฟล์คลังหลักมาแสดงแยกตามกลุ่มงานและสีสถานะ ผู้รับผิดชอบสามารถกรอกยอดเสนอซื้อ พิมพ์รายงานให้หัวหน้าลงนาม หรือติ๊กรายการเพื่อกดส่งใบขอซื้อพีอาร์ ซึ่งจะเด้งแจ้งเตือนไปที่ไลน์ทันทีครับ'
+        speech: [
+          'ในแท็บที่ 1 รายงานคงคลังและเสนอขอซื้อ ระบบจะดึงยอดคงเหลือจากไฟล์คลังหลักมาแสดงแยกตามกลุ่มงานและสีสถานะอย่างชัดเจนครับ',
+          'ผู้รับผิดชอบคลังสามารถระบุยอดเสนอซื้อ พิมพ์รายงานให้หัวหน้าลงนาม หรือเลือกรายการเพื่อกดส่งใบขอซื้อ ซึ่งจะแจ้งเตือนไปยังไลน์ของหัวหน้าทันทีครับ'
+        ]
       },
       {
-        tab: '5. แท็บ 2: หัวหน้าอนุมัติ & PO',
-        badge: 'บทที่ 5 / 8 • แท็บที่ 2',
-        title: 'แท็บ 2: หัวหน้าอนุมัติ & ออกใบสั่งซื้อ (PO)',
-        sub: 'หัวหน้าเปิดลิงก์จาก LINE เข้ามาพิจารณาได้จากทั้งคอมพิวเตอร์และมือถือ',
-        flow: ['📋 รับแจ้งเตือน PR ทาง LINE', '➡', '🔍 หัวหน้าตรวจรายการ & ปรับจำนวนได้', '➡', '✅ กดอนุมัติ / ❌ ไม่อนุมัติ', '➡', '📄 ออกเลข PO + แจ้งเตือนกลับเข้า LINE'],
-        narration: 'ในแท็บที่ 2 เมื่อมีใบขอซื้อเข้ามา หัวหน้าสามารถกดลิงก์จากไลน์เข้ามาตรวจสอบรายการ ปรับแก้จำนวนที่อนุมัติจริง แล้วกดอนุมัติหรือไม่อนุมัติได้ทันที เมื่ออนุมัติแล้ว ระบบจะออกเลขที่ใบสั่งซื้อพีโอให้โดยอัตโนมัติ และแจ้งเตือนกลับไปให้ผู้รับผิดชอบคลังทราบทันทีครับ'
+        tab: '5. แท็บ 2: อนุมัติและออกใบสั่งซื้อ',
+        badge: 'บทที่ 5 / 8 • การใช้งานแท็บที่ 2',
+        title: 'แท็บที่ 2: หัวหน้าอนุมัติและออกใบสั่งซื้อ',
+        sub: 'หัวหน้ากลุ่มงานสามารถกดลิงก์จากข้อความแจ้งเตือน LINE เพื่อเข้ามาพิจารณาได้ทุกที่ทุกเวลา',
+        flow: [
+          '📋 รับแจ้งเตือนใบขอซื้อผ่าน LINE',
+          '➡',
+          '🔍 ตรวจสอบรายการและปรับจำนวนได้',
+          '➡',
+          '✅ กดอนุมัติ หรือ ❌ ไม่อนุมัติ',
+          '➡',
+          '📄 ออกเลขใบสั่งซื้อและแจ้งเตือนกลับ'
+        ],
+        speech: [
+          'ในแท็บที่ 2 เมื่อมีใบขอซื้อเข้ามา หัวหน้ากลุ่มงานสามารถกดลิงก์จากไลน์เพื่อเข้ามาตรวจสอบรายละเอียดและปรับแก้จำนวนที่อนุมัติจริงได้ครับ',
+          'เมื่อกดอนุมัติแล้ว ระบบจะออกเลขที่ใบสั่งซื้อให้อัตโนมัติ และส่งข้อความแจ้งเตือนกลับไปยังผู้รับผิดชอบคลังเพื่อรอรับของเข้าคลังครับ'
+        ]
       },
       {
-        tab: '6. แท็บ 3: ตรวจรับ & AI อ่านบิล',
-        badge: 'บทที่ 6 / 8 • แท็บที่ 3',
-        title: 'แท็บ 3: ติดตาม & ตรวจรับ (Partial) + AI OCR',
-        sub: 'รองรับการส่งของแบบแบ่งส่ง (Partial) ตรวจรับจากมือถือหน้างานได้ทันที',
+        tab: '6. แท็บ 3: ตรวจรับสินค้า',
+        badge: 'บทที่ 6 / 8 • การใช้งานแท็บที่ 3',
+        title: 'แท็บที่ 3: ติดตามและตรวจรับสินค้าเข้าคลัง',
+        sub: 'รองรับการทยอยส่งมอบสินค้าเป็นงวดๆ พร้อมระบบค้นหาและผู้ช่วยอ่านใบส่งของอัจฉริยะ',
         cards: [
-          { h: '🔍 ค้นหา PO ได้ไว', p: 'พิมพ์ค้นหาจากเลข PO, ชื่อน้ำยา หรือชื่อบริษัทผู้ขาย และกดเปิดกล้องถ่ายรูปบิล/กล่องน้ำยา' },
-          { h: '🤖 AI อ่านบิล & Poka-Yoke', p: 'ดึงเลขบิล, Lot, วันหมดอายุ, จำนวน และที่อยู่/ผู้แทนจำหน่าย แถมเตือนทันทีหากบิลไม่ตรงกับ PO' },
-          { h: '🧪 Quarantine & ขึ้นคลังหลัก', p: 'แก้ไขข้อมูลก่อน-หลังบันทึกได้ ถ้ารอผล QC ให้พักไว้ที่ Quarantine พอผ่าน QC จึงตัดขึ้นชีต "รับ" ของคลังหลัก' }
+          { h: '🔍 ค้นหาใบสั่งซื้อรวดเร็ว', p: 'ค้นหาได้ทันทีจากเลขที่ใบสั่งซื้อ ชื่อน้ำยา หรือชื่อบริษัทผู้ขาย เพื่อเข้าสู่หน้าบันทึกการตรวจรับ' },
+          { h: '🤖 อ่านใบส่งของและตรวจสอบความถูกต้อง', p: 'ถ่ายภาพบิลเพื่อให้ระบบกรอกข้อมูลสำคัญ รวมถึงชื่อผู้แทนจำหน่ายและเบอร์ติดต่อ พร้อมแก้ไขได้ครบถ้วนก่อนบันทึก' },
+          { h: '🧪 กักกันรอผล QC และขึ้นคลังหลัก', p: 'หากต้องทวนสอบรุ่นการผลิตใหม่สามารถพักไว้ในสถานะ Quarantine และเมื่อผ่านการทวนสอบจึงส่งยอดขึ้นไฟล์คลังหลักอัตโนมัติ' }
         ],
-        narration: 'ในแท็บที่ 3 ติดตามและตรวจรับ สามารถค้นหาใบสั่งซื้อที่ของมาส่ง กดเปิดกล้องมือถือถ่ายรูปใบส่งของให้เอไอช่วยกรอกข้อมูล พร้อมระบบเตือนหากหยิบบิลผิดออเดอร์ สามารถแก้ไขข้อมูลผู้ขายและผู้แทนจำหน่ายก่อนบันทึกได้ จากนั้นเมื่อสถานะพร้อมใช้หรือผ่านคิวซี ระบบจะส่งยอดไปบันทึกในไฟล์คลังหลักให้อัตโนมัติครับ'
+        speech: [
+          'ในแท็บที่ 3 ติดตามและตรวจรับสินค้า สามารถค้นหารายการที่สั่งซื้อไว้ แล้วเปิดกล้องมือถือถ่ายภาพใบส่งของเพื่อให้ระบบช่วยกรอกข้อมูล พร้อมตรวจสอบไม่ให้รับผิดออเดอร์ครับ',
+          'นอกจากนี้ยังแก้ไขข้อมูลผู้ขายและผู้แทนจำหน่ายก่อนบันทึกได้ เมื่อตรวจรับเรียบร้อยหรือผ่านการทวนสอบคุณภาพแล้ว ระบบจะบันทึกยอดขึ้นไฟล์คลังหลักให้อัตโนมัติครับ'
+        ]
       },
       {
-        tab: '7. แท็บ 4-5: F-LAB-91 & Audit',
-        badge: 'บทที่ 7 / 8 • แท็บที่ 4 และ 5',
-        title: 'แท็บ 4–5: ประเมินผู้ขาย F-LAB-91, AVL & Audit Log',
-        sub: 'ทุกรอบที่ตรวจรับในแท็บ 3 จะถูกส่งมารอประเมินในแท็บ 4 โดยอัตโนมัติ ไม่ตกหล่น',
+        tab: '7. แท็บ 4–5: ประเมินและตรวจสอบ',
+        badge: 'บทที่ 7 / 8 • การใช้งานแท็บที่ 4 และ 5',
+        title: 'แท็บที่ 4–5: ประเมินผู้ขาย F-LAB-91 และประวัติย้อนหลัง',
+        sub: 'ทุกรอบการตรวจรับในแท็บที่ 3 จะถูกส่งมารอประเมินในแท็บที่ 4 โดยอัตโนมัติ เพื่อความครบถ้วนตามระบบคุณภาพ',
         cards: [
-          { h: '⭐ ประเมิน 14 ข้อใน 1 คลิก', p: 'มีปุ่ม "✔ ผ่านทั้งหมด (14 ข้อ)" สำหรับมือถือ แก้ไขที่อยู่/ผู้แทนจำหน่าย และพิมพ์แบบฟอร์ม F-LAB-91 (A4) ได้ทันที' },
-          { h: '📈 สรุปทะเบียน AVL รายปี', p: 'คำนวณคะแนนเฉลี่ยต่อบริษัทอัตโนมัติ แยกสถานะ Approved (>80%) หรือต้องทบทวน' },
-          { h: '📜 Audit Log ตรวจสอบย้อนหลัง', p: 'แท็บ 5 บันทึกทุกความเคลื่อนไหวว่า ใคร ทำอะไร เมื่อไหร่ เพื่อความโปร่งใสในการตรวจประเมิน' }
+          { h: '⭐ ประเมินผู้ขายสะดวกรวดเร็ว', p: 'มีปุ่ม "ผ่านทั้งหมด 14 ข้อ" ในคลิกเดียวสำหรับมือถือ แก้ไขข้อมูลผู้แทนจำหน่าย และสั่งพิมพ์แบบฟอร์ม F-LAB-91 ขนาด A4 ได้ทันที' },
+          { h: '📈 ทะเบียนผู้ขายที่ผ่านการรับรอง', p: 'สรุปคะแนนเฉลี่ยรายบริษัทตลอดทั้งปี พร้อมจัดกลุ่มสถานะผ่านเกณฑ์หรือต้องทบทวนโดยอัตโนมัติ' },
+          { h: '📜 ประวัติย้อนหลัง (Audit Log)', p: 'แท็บที่ 5 บันทึกทุกรายการปฏิบัติงานพร้อมระบุชื่อผู้ทำรายการและวันเวลา เพื่อรองรับการตรวจประเมินมาตรฐานโรงพยาบาล' }
         ],
-        narration: 'เมื่อตรวจรับของแล้ว รายการจะมาปรากฏในแท็บที่ 4 เพื่อประเมินผู้ขายเอฟแล็บเก้าเอ็ด โดยมีปุ่มผ่านทั้งหมด 14 ข้อในคลิกเดียวสำหรับมือถือ แก้ไขรายละเอียดผู้แทนจำหน่าย และสั่งพิมพ์แบบฟอร์มเอสี่ได้ทันที พร้อมสรุปคะแนนเอวีแอลรายปี และแท็บที่ 5 เก็บประวัติการทำงานย้อนหลังทั้งหมดครับ'
+        speech: [
+          'เมื่อตรวจรับสินค้าแล้ว รายการจะมาปรากฏในแท็บที่ 4 เพื่อประเมินผู้ขายตามแบบฟอร์มเอฟแล็บเก้าเอ็ด โดยมีปุ่มผ่านทั้งหมด 14 ข้อในคลิกเดียวและสั่งพิมพ์แบบฟอร์มเอสี่ได้ทันทีครับ',
+          'พร้อมสรุปคะแนนเฉลี่ยรายปีในทะเบียนผู้ขาย และแท็บที่ 5 ยังเก็บบันทึกประวัติย้อนหลังทุกขั้นตอนเพื่อรองรับการตรวจประเมินคุณภาพของโรงพยาบาลครับ'
+        ]
       },
       {
-        tab: '8. สรุปการใช้งานจริง',
-        badge: 'บทที่ 8 / 8 • เริ่มต้นใช้งาน',
-        title: 'พร้อมใช้งานร่วมกันทั้งทีม',
-        sub: 'ล็อกอินด้วย PIN ของตนเอง → ทำงานตามบทบาท → กด "ดึงข้อมูลล่าสุด" เมื่อต้องการอัปเดตสดจากคลังหลัก',
+        tab: '8. สรุปขั้นตอนใช้งาน',
+        badge: 'บทที่ 8 / 8 • สรุปการเริ่มต้นใช้งาน',
+        title: 'สรุปขั้นตอนการใช้งานร่วมกันทั้งทีม',
+        sub: 'ใช้งานง่าย จบครบทั้งกระบวนการใน 4 ขั้นตอนหลัก พร้อมการแจ้งเตือนและซิงก์ข้อมูลที่รวดเร็ว',
         cards: [
-          { h: '1️⃣ เปิดจากลิงก์มือถือ / LINE', p: 'เชื่อมต่อ Google Sheets และ Gemini API Key ให้อัตโนมัติทันที' },
-          { h: '2️⃣ ทำงานจบใน 4 แท็บ', p: 'ขอซื้อ (แท็บ 1) → อนุมัติ (แท็บ 2) → ตรวจรับ (แท็บ 3) → ประเมิน F-LAB-91 (แท็บ 4)' },
-          { h: '3️⃣ เปลี่ยน PIN ได้ด้วยตนเอง', p: 'กดปุ่ม "🔑 เปลี่ยน PIN" บนแถบด้านบนได้ตลอดเวลา (รหัสถูกเข้ารหัส SHA-256 ปลอดภัย)' }
+          { h: '1️⃣ เข้าใช้งานจากลิงก์เดียว', p: 'เปิดผ่านลิงก์มือถือหรือแจ้งเตือน LINE เพื่อเชื่อมต่อ Google Sheets และ Gemini API Key ให้อัตโนมัติ' },
+          { h: '2️⃣ ทำงานต่อเนื่อง 4 ขั้นตอน', p: 'ขอซื้อในแท็บที่ 1 ➡ อนุมัติในแท็บที่ 2 ➡ ตรวจรับในแท็บที่ 3 ➡ ประเมินผู้ขายในแท็บที่ 4' },
+          { h: '3️⃣ ปลอดภัยและยืดหยุ่น', p: 'เปลี่ยนรหัส PIN ส่วนตัวได้จากแถบด้านบน และกดปุ่ม "ดึงข้อมูลล่าสุด" เมื่อต้องการอัปเดตยอดสดจากคลังหลัก' }
         ],
-        narration: 'สรุปง่ายๆ การใช้งานประจำวันมีเพียง 4 ขั้นตอน คือ ขอซื้อในแท็บ 1 อนุมัติในแท็บ 2 ตรวจรับในแท็บ 3 และประเมินผู้ขายในแท็บ 4 โดยมีไลน์โอเอคอยแจ้งเตือนตลอดกระบวนการ กดปุ่มเปิดระบบจริงด้านล่างเพื่อเริ่มใช้งานได้เลยครับ ขอบคุณครับ'
+        speech: [
+          'โดยสรุป การใช้งานประจำวันมีเพียง 4 ขั้นตอนต่อเนื่อง คือ ขอซื้อในแท็บที่ 1 อนุมัติในแท็บที่ 2 ตรวจรับในแท็บที่ 3 และประเมินผู้ขายในแท็บที่ 4 ครับ',
+          'ทุกขั้นตอนมีการแจ้งเตือนผ่านไลน์โอเอช่วยให้ทีมทำงานประสานกันได้อย่างราบรื่น สามารถกดปุ่มเปิดระบบจริงเพื่อเริ่มใช้งานได้ทันที ขอบคุณครับ'
+        ]
       }
     ];
 
     let curIdx = 0;
     let playing = false;
     let voiceOn = true;
+    let musicOn = true;
     let timer = null;
-    const SCENE_MS = 13000;
+    let speechSeq = 0;
+    const SCENE_MS = 12000;
+
+    // Gentle Web Audio API ambient background music (warm music-box / kalimba chords)
+    let audioCtx = null;
+    let musicTimer = null;
+    let noteStep = 0;
+    const MELODY = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46, 493.88, 587.33, 783.99, 587.33, 523.25, 659.25, 783.99, 1046.50];
+
+    function startBgMusic() {
+      if (!musicOn) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (musicTimer) return;
+        const playSoftNote = () => {
+          if (!musicOn || !playing || !audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(MELODY[noteStep % MELODY.length], now);
+          noteStep++;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(0.028, now + 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.4);
+        };
+        playSoftNote();
+        musicTimer = setInterval(playSoftNote, 720);
+      } catch (e) {}
+    }
+
+    function stopBgMusic() {
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
 
     function renderChapters() {
       document.getElementById('chapterBar').innerHTML = SCENES.map((s, i) =>
@@ -352,44 +467,65 @@
         bodyHtml = `<div class="grid">${s.cards.map(c => `<div class="card"><h4>${c.h}</h4><p>${c.p}</p></div>`).join('')}</div>`;
       } else if (s.flow) {
         bodyHtml = `<div class="flow-row">${s.flow.map((f, idx) =>
-          idx % 2 === 0 ? `<div class="flow-step" style="animation-delay:${idx*0.06}s">${f}</div>` : `<div class="flow-arrow">${f}</div>`
+          idx % 2 === 0 ? `<div class="flow-step" style="animation-delay:${idx*0.07}s">${f}</div>` : `<div class="flow-arrow">${f}</div>`
         ).join('')}</div>`;
       }
       document.getElementById('sceneContent').innerHTML = `
-        <div class="scene-badge">${s.badge}</div>
+        <div class="scene-header">
+          <div class="scene-badge">${s.badge}</div>
+          <div class="org-pill">กลุ่มงานเทคนิคการแพทย์ รพ.โนนสะอาด</div>
+        </div>
         <h2 class="scene-title">${s.title}</h2>
         <p class="scene-sub">${s.sub}</p>
         ${bodyHtml}`;
-      document.getElementById('subtitleBar').innerText = s.narration;
+      document.getElementById('subtitleBar').innerText = s.speech.join(' ');
       document.getElementById('timeLabel').innerText = `บทที่ ${curIdx + 1} / ${SCENES.length}`;
       document.getElementById('progressFill').style.width = `${((curIdx + 1) / SCENES.length) * 100}%`;
       renderChapters();
     }
 
-    function speakCurrent(onDone) {
+    function pickThaiVoice() {
+      const voices = window.speechSynthesis.getVoices() || [];
+      return voices.find(v => /premwadee|google ภาษาไทย|niwat/i.test(v.name)) ||
+             voices.find(v => v.lang && v.lang.toLowerCase().startsWith('th')) || null;
+    }
+
+    function speakChunks(chunks, seqId, onDone) {
       if (!voiceOn || !('speechSynthesis' in window)) {
-        timer = setTimeout(onDone, SCENE_MS);
+        timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, SCENE_MS);
         return;
       }
       window.speechSynthesis.cancel();
-      const utt = new SpeechSynthesisUtterance(SCENES[curIdx].narration);
-      utt.lang = 'th-TH';
-      utt.rate = 1.02;
-      const voices = window.speechSynthesis.getVoices();
-      const thVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('th'));
-      if (thVoice) utt.voice = thVoice;
-      let finished = false;
-      const doneOnce = () => { if (!finished) { finished = true; onDone(); } };
-      utt.onend = () => setTimeout(doneOnce, 700);
-      utt.onerror = () => { timer = setTimeout(doneOnce, SCENE_MS); };
-      window.speechSynthesis.speak(utt);
+      const thVoice = pickThaiVoice();
+      let idx = 0;
+      const nextChunk = () => {
+        if (!playing || seqId !== speechSeq) return;
+        if (idx >= chunks.length) {
+          timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, 750);
+          return;
+        }
+        const utt = new SpeechSynthesisUtterance(chunks[idx++]);
+        utt.lang = 'th-TH';
+        utt.rate = 0.96;
+        utt.pitch = 1.03;
+        if (thVoice) utt.voice = thVoice;
+        let moved = false;
+        const advance = () => { if (!moved) { moved = true; setTimeout(nextChunk, 120); } };
+        utt.onend = advance;
+        utt.onerror = advance;
+        window.speechSynthesis.speak(utt);
+      };
+      nextChunk();
     }
 
     function playLoop() {
       if (!playing) return;
+      speechSeq++;
+      const mySeq = speechSeq;
       renderScene();
-      speakCurrent(() => {
-        if (!playing) return;
+      startBgMusic();
+      speakChunks(SCENES[curIdx].speech, mySeq, () => {
+        if (!playing || mySeq !== speechSeq) return;
         if (curIdx < SCENES.length - 1) {
           curIdx++;
           playLoop();
@@ -401,9 +537,11 @@
 
     function stopPlay() {
       playing = false;
+      speechSeq++;
       clearTimeout(timer);
+      stopBgMusic();
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      document.getElementById('playBtn').innerText = '▶ เล่นวิดีโอ';
+      document.getElementById('playBtn').innerText = '▶ เล่นวิดีโอนำเสนอ';
     }
 
     function togglePlay() {
@@ -419,6 +557,7 @@
 
     function goToScene(idx) {
       curIdx = idx;
+      speechSeq++;
       clearTimeout(timer);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (playing) playLoop();
@@ -435,6 +574,13 @@
       if (playing) goToScene(curIdx);
     }
 
+    function toggleMusic() {
+      musicOn = !musicOn;
+      document.getElementById('musicBtn').innerText = musicOn ? '🎵 เพลงคลอ: เปิด' : '🔇 เพลงคลอ: ปิด';
+      if (musicOn && playing) startBgMusic();
+      else stopBgMusic();
+    }
+
     function seekByBar(e) {
       const rect = e.currentTarget.getBoundingClientRect();
       const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
@@ -447,7 +593,10 @@
       else document.exitFullscreen && document.exitFullscreen();
     }
 
-    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
     renderScene();
   </script>
 </body>
