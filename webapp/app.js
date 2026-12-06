@@ -913,6 +913,7 @@ function openReceiveModal(poIdx) {
         <div class="field"><label>สถานะปล่อยคลัง</label><select id="mRel"><option>พร้อมใช้</option><option>Quarantine (รอผล QC)</option><option>ปฏิเสธรับ</option></select></div>
       </div>
       <div class="toolbar" style="margin-bottom:0">
+        <div class="field"><label>หมายเหตุ / เลข NC</label><input id="mNote" placeholder="ระบุหมายเหตุ (ถ้ามี)"></div>
         <div class="field" style="flex:2"><label>ลิงก์เอกสาร CoA / รูปใบส่งของ (Google Drive)</label><input id="mDoc" placeholder="วางลิงก์ Google Drive (ถ้ามี)"></div>
         <div class="field" style="min-width:130px"><label>ประเภท</label><label style="display:flex;align-items:center;gap:6px;padding-top:6px"><input id="mFree" type="checkbox" style="width:auto"> ของแถม (0 บ.)</label></div>
       </div>
@@ -921,6 +922,15 @@ function openReceiveModal(poIdx) {
       <button class="btn btn-outline" onclick="stopLiveCamera();closeModal()">ยกเลิก</button>
       <button class="btn btn-green" style="padding:11px 20px;font-size:15px" onclick="stopLiveCamera();submitReceive(${poIdx})">✔ ยืนยันข้อมูล & บันทึกตรวจรับ</button>
     </div>`;
+  window._ocrCtx = {
+    rcvId: 'RCV-2570-' + String(STATE.receives.length + 1).padStart(3, '0'),
+    poId: p.poId,
+    batchNo: STATE.receives.filter(r => r.poId === p.poId).length + 1,
+    vendor: p.vendor,
+    itemId: p.itemId,
+    name: p.name,
+    receiver: STATE.currentUser ? STATE.currentUser.name : STAFF_FIXED_NAME
+  };
   document.getElementById('modalBackdrop').style.display = 'flex';
 }
 
@@ -987,27 +997,54 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
   }
   stEl.innerText = '⏳ กำลังอ่านและแยกข้อมูลจากรูปด้วย AI...';
   try {
-    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only: {"invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":null,"temp":""}. Leave empty string if not visible.';
+    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" if not found, do not guess): {"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":""}.';
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: b64 } }] }] })
     });
     const data = await resp.json();
+    if (data.error) throw new Error(data.error.message || 'API Error');
     const txt = (data.candidates && data.candidates[0].content.parts[0].text) || '{}';
     const jsonStr = txt.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(jsonStr);
+
+    if (parsed.recDate && document.getElementById('mDate')) document.getElementById('mDate').value = parsed.recDate;
     if (parsed.invoiceNo) document.getElementById('mInv').value = parsed.invoiceNo;
     if (parsed.lot) document.getElementById('mLot').value = parsed.lot;
     if (parsed.expDate) document.getElementById('mExp').value = parsed.expDate;
-    if (parsed.qty && Number(parsed.qty) <= maxRem) document.getElementById('mQty').value = Number(parsed.qty);
-    if (parsed.temp) document.getElementById('mTemp').value = parsed.temp;
+    if (parsed.qty && Number(parsed.qty) > 0 && Number(parsed.qty) <= maxRem) document.getElementById('mQty').value = Number(parsed.qty);
+    if (parsed.temp && document.getElementById('mTemp')) document.getElementById('mTemp').value = parsed.temp;
+    if (parsed.note && document.getElementById('mNote')) document.getElementById('mNote').value = parsed.note;
+
+    const ctx = window._ocrCtx || {};
+    const fields18 = [
+      ['RCV_ID', ctx.rcvId || ''],
+      ['PO_ID', ctx.poId || ''],
+      ['ครั้งที่รับ', ctx.batchNo || ''],
+      ['วันที่รับจริง', parsed.recDate || ''],
+      ['เลขที่ใบส่งของ/Invoice', parsed.invoiceNo || ''],
+      ['ผู้ขาย (อัตโนมัติ)', ctx.vendor || ''],
+      ['Item_ID', ctx.itemId || ''],
+      ['ชื่อน้ำยา (อัตโนมัติ)', ctx.name || ''],
+      ['Lot No.', parsed.lot || ''],
+      ['วันหมดอายุ', parsed.expDate || ''],
+      ['จำนวนรับรอบนี้', parsed.qty || ''],
+      ['สภาพบรรจุภัณฑ์', parsed.packCond || ''],
+      ['อุณหภูมิขณะรับ (°C)', parsed.temp || ''],
+      ['เอกสาร CoA', parsed.coa || ''],
+      ['ผลทวนสอบ Lot ใหม่ (QC)', parsed.qcStatus || ''],
+      ['สถานะปล่อยคลัง', parsed.releaseStatus || ''],
+      ['ผู้ตรวจรับ', ctx.receiver || ''],
+      ['หมายเหตุ / เลข NC', parsed.note || '']
+    ];
     const sumBox = document.getElementById('ocrSummaryBox');
     if (sumBox) {
       sumBox.style.display = 'block';
-      sumBox.innerHTML = `<b>ข้อมูลที่อ่านได้จากรูป (กรุณาตรวจสอบก่อนบันทึก):</b><br>
-        • เลขที่บิล: <b>${parsed.invoiceNo || '-'}</b> | Lot No.: <b>${parsed.lot || '-'}</b><br>
-        • วันหมดอายุ: <b>${parsed.expDate || '-'}</b> | จำนวน: <b>${parsed.qty || '-'}</b> | อุณหภูมิ: <b>${parsed.temp || '-'}</b>`;
+      sumBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">ข้อมูลที่ Gemini อ่านได้ (ตรวจสอบก่อนกดบันทึก — ช่องที่ไม่พบจะเว้นว่าง):</div>
+        <table style="margin-top:0;font-size:12.5px;background:#fff">
+          ${fields18.map(([k, v]) => `<tr><td style="width:45%;font-weight:600;padding:4px 8px">${k}</td><td style="padding:4px 8px">${v !== '' ? v : '&nbsp;'}</td></tr>`).join('')}
+        </table>`;
     }
     stEl.innerHTML = '✔ อ่านและแยกข้อมูลลงช่องด้านล่างแล้ว';
   } catch (err) {
@@ -1036,6 +1073,7 @@ function submitReceive(poIdx) {
     temp: document.getElementById('mTemp').value,
     coa: document.getElementById('mCoa').value,
     docLink: document.getElementById('mDoc').value.trim(),
+    note: document.getElementById('mNote') ? document.getElementById('mNote').value.trim() : '',
     isFreebie: document.getElementById('mFree').checked
   };
   STATE.receives.push(recObj);
