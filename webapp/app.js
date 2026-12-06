@@ -130,7 +130,7 @@ function loadState() {
       logs: [{ id: 'LOG-001', ts: new Date().toISOString(), user: 'System', action: 'INIT', detail: 'เริ่มต้นระบบ Web App พร้อมข้อมูล 201 รายการ' }]
     };
   }
-  st.items = (st.items || []).filter(x => x.group && x.group.trim() !== '');
+  st.items = (st.items || []).filter(x => x.group && x.group.trim() !== '' && x.name && x.name.trim() !== '' && x.name.trim() !== '-');
   if (st.apiSecret === undefined) st.apiSecret = '';
   if (st.geminiKey === undefined) st.geminiKey = '';
   if (!st.users || !st.users.length) st.users = defaultUsers();
@@ -302,14 +302,14 @@ function renderStockTab() {
       <table>
         <thead>
           <tr>
-            <th style="width:52px">ลำดับ</th>
+            <th style="width:42px">ลำดับ</th>
             <th>ชื่อน้ำยา / วัสดุ</th>
-            <th style="width:76px">คงเหลือ</th>
-            <th style="width:58px">Min</th>
-            <th style="width:58px">MAX</th>
-            <th style="width:125px">สถานะ</th>
-            <th style="width:120px">จำนวนเสนอซื้อ<br><small style="font-weight:400">(ผู้รับผิดชอบคลัง)</small></th>
-            <th style="width:120px">อนุมัติจำนวนซื้อ<br><small style="font-weight:400">(สำหรับหัวหน้า)</small></th>
+            <th style="width:58px">คงเหลือ</th>
+            <th style="width:44px">Min</th>
+            <th style="width:44px">MAX</th>
+            <th style="width:105px">สถานะ</th>
+            <th style="width:96px">จำนวนเสนอซื้อ<br><small style="font-weight:400">(ผู้รับผิดชอบคลัง)</small></th>
+            <th style="width:96px">อนุมัติจำนวนซื้อ<br><small style="font-weight:400">(สำหรับหัวหน้า)</small></th>
           </tr>
         </thead>
         <tbody id="stockTableBody"></tbody>
@@ -321,6 +321,7 @@ function renderStockTab() {
 
 function updateStockTableOnly() {
   const filtered = STATE.items.filter(it => {
+    if (!it.group || !it.group.trim() || !it.name || !it.name.trim() || it.name.trim() === '-') return false;
     const st = getItemStatus(it);
     if (filterGroup !== 'ทั้งหมด' && it.group !== filterGroup) return false;
     if (filterStatus === 'ต้องซื้อ (หมด/ควรเติม)' && st !== 'หมด' && st !== 'ควรเติมทันที') return false;
