@@ -1810,19 +1810,17 @@ function openSettings() {
       </div>
     </div>
     <div class="toolbar">
-      <div class="field"><label>แจ้งเตือนทาง E-mail (คั่นด้วย , ถ้ามีหลายเมล)</label>
-        <input id="sNotifEmail" value="${(STATE.notifyCfg && STATE.notifyCfg.email) || ''}" placeholder="lab@hospital.go.th (ไม่บังคับ)">
+      <div class="field" style="flex:2"><label>LINE OA Channel Access Token (แจ้งเตือน PR ใหม่เข้า LINE)</label>
+        <input id="sLineToken" type="password" value="${(STATE.notifyCfg && STATE.notifyCfg.lineToken) || ''}" placeholder="วาง Channel access token จาก LINE Developers (ไม่บังคับ)">
       </div>
-      <div class="field"><label>Telegram Bot Token (แจ้งเตือน PR / ใกล้หมดอายุ)</label>
-        <input id="sTgToken" type="password" value="${(STATE.notifyCfg && STATE.notifyCfg.tgToken) || ''}" placeholder="123456:ABC... (ไม่บังคับ)">
-      </div>
-      <div class="field"><label>Telegram Chat ID</label>
-        <input id="sTgChatId" value="${(STATE.notifyCfg && STATE.notifyCfg.tgChatId) || ''}" placeholder="-100... หรือ Chat ID">
+      <div class="field"><label>LINE User ID หรือ Group ID ปลายทาง</label>
+        <input id="sLineToId" value="${(STATE.notifyCfg && STATE.notifyCfg.lineToId) || ''}" placeholder="ขึ้นต้นด้วย U... หรือ C...">
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <button type="button" class="btn btn-outline" onclick="testApiConnection()">🔍 ทดสอบการเชื่อมต่อ Apps Script</button>
       ${STATE.apiUrl ? `<button type="button" class="btn btn-outline" onclick="copyMobileSyncLink()">📋 คัดลอกลิงก์เปิดในมือถือ (เชื่อมชีต + Gemini อัตโนมัติ)</button>` : ''}
+      ${STATE.apiUrl ? `<button type="button" class="btn btn-outline" onclick="testLineNotify()">🔔 ทดสอบส่ง LINE OA</button>` : ''}
     </div>
     <div id="apiTestResult" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:8px;font-size:13px"></div>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">
@@ -1917,6 +1915,13 @@ function copyMobileSyncLink() {
   navigator.clipboard.writeText(link).then(() => alert('คัดลอกลิงก์สำหรับเปิดในมือถือแล้ว! (รวมการเชื่อม Google Sheets และ Gemini Key อัตโนมัติ) ส่งลิงก์นี้เข้า LINE ได้เลยครับ'));
 }
 
+async function testLineNotify() {
+  if (!STATE.apiUrl) return;
+  if (await syncToApi('testLineNotify', {})) {
+    alert('✅ ส่งข้อความทดสอบเข้า LINE OA เรียบร้อยแล้ว! (เช็กในแชท/กลุ่ม LINE ได้เลยครับ)');
+  }
+}
+
 async function testApiConnection() {
   const urlInp = (document.getElementById('sApi') ? document.getElementById('sApi').value.trim() : STATE.apiUrl) || '';
   const secInp = (document.getElementById('sSec') ? document.getElementById('sSec').value.trim() : STATE.apiSecret) || '';
@@ -1967,9 +1972,8 @@ function saveSettings() {
   STATE.apiSecret = document.getElementById('sSec').value.trim();
   STATE.geminiKey = document.getElementById('sGem').value.trim();
   STATE.notifyCfg = {
-    email: document.getElementById('sNotifEmail') ? document.getElementById('sNotifEmail').value.trim() : '',
-    tgToken: document.getElementById('sTgToken') ? document.getElementById('sTgToken').value.trim() : '',
-    tgChatId: document.getElementById('sTgChatId') ? document.getElementById('sTgChatId').value.trim() : ''
+    lineToken: document.getElementById('sLineToken') ? document.getElementById('sLineToken').value.trim() : '',
+    lineToId: document.getElementById('sLineToId') ? document.getElementById('sLineToId').value.trim() : ''
   };
   STATE.users.forEach((u, i) => {
     const inp = document.getElementById('upin_' + i);
@@ -1979,9 +1983,8 @@ function saveSettings() {
   syncToApi('saveUsers', { users: STATE.users });
   syncToApi('saveAppSettings', {
     geminiKey: STATE.geminiKey,
-    notifyEmail: STATE.notifyCfg.email,
-    tgToken: STATE.notifyCfg.tgToken,
-    tgChatId: STATE.notifyCfg.tgChatId
+    lineToken: STATE.notifyCfg.lineToken,
+    lineToId: STATE.notifyCfg.lineToId
   });
   closeModal();
   if (STATE.apiUrl) loadFromGoogleSheets();
@@ -2001,10 +2004,13 @@ async function syncToApi(action, payload) {
     const res = await r.json();
     if (!res || !res.ok) {
       alert('⚠️ แจ้งเตือนจาก Google Sheets: ' + ((res && res.error) || 'ไม่สามารถบันทึกได้'));
+      return false;
     }
+    return true;
   } catch (e) {
     console.warn('API sync:', e);
     alert(`⚠️ ไม่สามารถเชื่อมต่อ Google Sheets ได้ (${e.message})\n\nกรุณาตรวจสอบ:\n1. ใน Apps Script → Deploy → Manage deployments ต้องตั้ง "ผู้มีสิทธิ์เข้าถึง (Who has access)" = "ทุกคน (Anyone)"\n2. กด Deploy เป็น "เวอร์ชันใหม่ (New version)" และกดให้สิทธิ์ (Authorize) แล้ว\n3. URL ในปุ่มตั้งค่าต้องลงท้ายด้วย /exec`);
+    return false;
   }
 }
 
