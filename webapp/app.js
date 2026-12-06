@@ -851,6 +851,21 @@ function renderReceiveTab() {
     </div>`;
   }).join('');
 
+  const rcvHistRows = STATE.receives.slice().reverse().slice(0, 30).map((r) => {
+    const rIdx = STATE.receives.indexOf(r);
+    return `<tr>
+      <td><b>${r.rcvId}</b><br><small>${r.poId}</small></td>
+      <td class="center">${toThaiShort(r.recDate)}</td>
+      <td>${r.invoiceNo}</td>
+      <td>${r.name}</td>
+      <td>${r.lot}</td>
+      <td class="center">${toThaiShort(r.expDate)}</td>
+      <td class="center"><b>${r.qty}</b></td>
+      <td class="center"><span class="badge b-ok">${r.releaseStatus}</span></td>
+      <td class="center">${canReceive ? `<button class="btn btn-outline" style="padding:4px 10px" onclick="openEditReceiveModal(${rIdx})">แก้ไข</button>` : '-'}</td>
+    </tr>`;
+  }).join('');
+
   document.getElementById('mainContent').innerHTML = `
     <div class="card">
       <h3 style="margin-top:0">ติดตามใบสั่งซื้อ (PO) & บันทึกตรวจรับ (รองรับมือถือ)</h3>
@@ -869,6 +884,13 @@ function renderReceiveTab() {
       <table>
         <tr><th>เลขรับเข้า</th><th>วันที่รับ</th><th>รายการ</th><th>Lot No.</th><th>วันหมดอายุ</th><th>จำนวน</th><th>ผลทวนสอบ QC</th></tr>
         ${qRows || '<tr><td colspan="7" class="center">ไม่มีสินค้าค้างรอผล QC</td></tr>'}
+      </table>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0">ประวัติการตรวจรับล่าสุด (กด "แก้ไข" เพื่อปรับข้อมูลได้ทันที)</h3>
+      <table>
+        <tr><th>เลขรับเข้า</th><th>วันที่รับ</th><th>เลขที่บิล</th><th>รายการ</th><th>Lot No.</th><th>วันหมดอายุ</th><th>จำนวน</th><th>สถานะ</th><th>แก้ไข</th></tr>
+        ${rcvHistRows || '<tr><td colspan="9" class="center">ยังไม่มีประวัติการตรวจรับ</td></tr>'}
       </table>
     </div>`;
 }
@@ -1114,6 +1136,63 @@ function submitReceive(poIdx) {
   }
 }
 
+function openEditReceiveModal(rcvIdx) {
+  if (!isStaffOrAdmin()) return alert('🔒 เฉพาะผู้รับผิดชอบคลัง หรือ Admin เท่านั้น');
+  const r = STATE.receives[rcvIdx];
+  document.getElementById('modalBody').innerHTML = `
+    <h3 style="margin-top:0">แก้ไขข้อมูลตรวจรับ: ${r.rcvId} (${r.poId})</h3>
+    <p><b>${r.name}</b></p>
+    <div class="toolbar">
+      <div class="field"><label>จำนวนที่รับ</label><input id="eRQty" type="number" value="${r.qty}" min="1"></div>
+      <div class="field"><label>วันที่รับจริง</label><input id="eRDate" type="date" value="${r.recDate || todayIso()}"></div>
+      <div class="field"><label>เลขที่บิล / Invoice</label><input id="eRInv" value="${r.invoiceNo || ''}"></div>
+      <div class="field"><label>Lot No.</label><input id="eRLot" value="${r.lot || ''}"></div>
+      <div class="field"><label>วันหมดอายุ</label><input id="eRExp" type="date" value="${r.expDate || ''}"></div>
+    </div>
+    <div class="toolbar">
+      <div class="field"><label>อุณหภูมิ (°C)</label><input id="eRTemp" value="${r.temp || ''}"></div>
+      <div class="field"><label>สภาพบรรจุภัณฑ์</label><select id="eRPack"><option ${r.packCond==='ผ่าน'?'selected':''}>ผ่าน</option><option ${r.packCond!=='ผ่าน'?'selected':''}>ไม่ผ่าน (ชำรุด)</option></select></div>
+      <div class="field"><label>เอกสาร CoA</label><select id="eRCoa"><option ${r.coa==='ครบ'?'selected':''}>ครบ</option><option ${r.coa==='ไม่ครบ'?'selected':''}>ไม่ครบ</option><option ${r.coa==='ไม่ต้องมี'?'selected':''}>ไม่ต้องมี</option></select></div>
+      <div class="field"><label>หมายเหตุ / เลข NC</label><input id="eRNote" value="${r.note || ''}"></div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-green" onclick="saveEditReceive(${rcvIdx})">บันทึกการแก้ไข</button>
+    </div>`;
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function saveEditReceive(rcvIdx) {
+  const r = STATE.receives[rcvIdx];
+  const newQty = Number(document.getElementById('eRQty').value);
+  if (newQty <= 0) return alert('จำนวนต้องมากกว่า 0');
+  if (!confirm(`ยืนยันการแก้ไขข้อมูล ${r.rcvId} ใช่หรือไม่?`)) return;
+
+  const diff = newQty - r.qty;
+  const po = STATE.pos.find(p => p.poId === r.poId && p.itemId === r.itemId);
+  if (po && r.releaseStatus !== 'ปฏิเสธรับ') po.received = Math.max(0, po.received + diff);
+  if (r.releaseStatus === 'พร้อมใช้') {
+    const it = STATE.items.find(x => x.itemId === r.itemId);
+    if (it) it.stock = Math.max(0, it.stock + diff);
+  }
+
+  r.qty = newQty;
+  r.recDate = document.getElementById('eRDate').value;
+  r.invoiceNo = document.getElementById('eRInv').value.trim() || '-';
+  r.lot = document.getElementById('eRLot').value.trim() || '-';
+  r.expDate = document.getElementById('eRExp').value;
+  r.temp = document.getElementById('eRTemp').value.trim();
+  r.packCond = document.getElementById('eRPack').value;
+  r.coa = document.getElementById('eRCoa').value;
+  r.note = document.getElementById('eRNote').value.trim();
+
+  addLog('EDIT_RECEIVE', `แก้ไข ${r.rcvId} (บิล:${r.invoiceNo}, Lot:${r.lot}, จำนวน:${r.qty})`);
+  saveState();
+  syncToApi('editReceive', r);
+  closeModal();
+  renderReceiveTab();
+}
+
 function forceClosePO(poIdx) {
   if (!isHeadOrAdmin()) return alert('🔒 เฉพาะหัวหน้า หรือ Admin เท่านั้นที่ปิดยอด PO ได้');
   const p = STATE.pos[poIdx];
@@ -1166,7 +1245,10 @@ function renderEvalTab() {
     <tr><td>${e.evalId}</td><td>${e.poId}</td><td>${e.vendorName}</td><td>${toThaiShort(e.recDate)}</td><td>${e.invoiceNo}</td>
     <td class="center"><b>${e.pct}%</b></td>
     <td class="center"><span class="badge ${e.result==='ผ่าน'?'b-ok':'b-red'}">${e.result}</span></td>
-    <td class="center"><button class="btn" onclick="printFLab91(${i})">🖨️ พิมพ์ F-LAB-91 (A4)</button></td></tr>`).join('');
+    <td class="center">
+      <button class="btn" onclick="printFLab91(${i})">🖨️ พิมพ์ F-LAB-91 (A4)</button>
+      <button class="btn btn-outline" style="margin-left:4px" onclick="openEditEvalModal(${i})">แก้ไข</button>
+    </td></tr>`).join('');
 
   // Annual AVL Summary per Vendor
   const avlRows = STATE.vendors.map(v => {
@@ -1257,6 +1339,61 @@ function saveEval(delivIdx) {
   addLog('EVAL_FLAB91', `${evalId} (${d.vendor} / บิล ${d.invoiceNo}) ได้ ${pct}% -> ${result}`);
   saveState();
   syncToApi('saveEval', evalObj);
+  closeModal();
+  renderEvalTab();
+}
+
+function openEditEvalModal(evalIdx) {
+  const e = STATE.evals[evalIdx];
+  let qIdx = 0, rows = '';
+  FLAB91_CRITERIA.forEach(grp => {
+    grp.items.forEach((txt, i) => {
+      const curVal = e.criteria[qIdx] || 'ผ่าน';
+      rows += `<tr>${i===0?`<td rowspan="${grp.items.length}"><b>${grp.cat}</b></td>`:''}
+        <td>${txt}</td>
+        <td class="center"><select class="f91-edit-sel" data-idx="${qIdx}">
+          <option value="ผ่าน" ${curVal==='ผ่าน'?'selected':''}>✔ ผ่าน</option>
+          <option value="ไม่ผ่าน" ${curVal==='ไม่ผ่าน'?'selected':''}>✗ ไม่ผ่าน</option>
+          <option value="N/A" ${curVal==='N/A'?'selected':''}>- ไม่เกี่ยวข้อง</option>
+        </select></td></tr>`;
+      qIdx++;
+    });
+  });
+  document.getElementById('modalBody').innerHTML = `
+    <h3 style="margin-top:0">แก้ไขแบบประเมินผู้ขาย (${e.evalId}): ${e.vendorName}</h3>
+    <div class="toolbar">
+      <div class="field"><label>เลขที่บิล (Invoice)</label><input id="feInv" value="${e.invoiceNo || ''}"></div>
+      <div class="field"><label>ผู้ประเมิน</label><input value="${HEAD_FIXED_NAME}" readonly style="background:#f1f5f9"></div>
+    </div>
+    <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-green" onclick="saveEditEval(${evalIdx})">บันทึกการแก้ไข F-LAB-91</button>
+    </div>`;
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function saveEditEval(evalIdx) {
+  if (!confirm('ยืนยันการบันทึกแก้ไขผลประเมิน F-LAB-91 ใช่หรือไม่?')) return;
+  const e = STATE.evals[evalIdx];
+  const crit = Array.from(document.querySelectorAll('.f91-edit-sel')).map(s => s.value);
+  const passCount = crit.filter(x => x === 'ผ่าน').length;
+  const failCount = crit.filter(x => x === 'ไม่ผ่าน').length;
+  const pct = (passCount + failCount) > 0 ? ((passCount / (passCount + failCount)) * 100).toFixed(2) : '0.00';
+  const result = Number(pct) > 80 ? 'ผ่าน' : 'ไม่ผ่าน';
+
+  e.invoiceNo = document.getElementById('feInv').value.trim() || '-';
+  e.criteria = crit;
+  e.passCount = passCount;
+  e.failCount = failCount;
+  e.pct = pct;
+  e.result = result;
+  e.evaluator = HEAD_FIXED_NAME;
+  e.evalDate = todayIso();
+
+  addLog('EDIT_FLAB91', `แก้ไข ${e.evalId} (${e.vendorName}) -> ${pct}% (${result})`);
+  saveState();
+  syncToApi('editEval', e);
   closeModal();
   renderEvalTab();
 }
