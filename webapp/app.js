@@ -166,6 +166,12 @@ function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+async function sha256Hex(str) {
+  if (!window.crypto || !window.crypto.subtle) return '';
+  const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(str || '')));
+  return 'sha256:' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function isHeadOrAdmin() {
   return STATE.currentUser && (STATE.currentUser.role === 'head' || STATE.currentUser.role === 'admin');
 }
@@ -1755,7 +1761,10 @@ async function submitLogin() {
   delete alertEl.dataset.keepMsg;
 
   let verifiedOk = false;
-  if (STATE.apiUrl && u) {
+  if (u && u.pinHash && window.crypto && window.crypto.subtle) {
+    const h = await sha256Hex(pin);
+    verifiedOk = (h === u.pinHash);
+  } else if (STATE.apiUrl && u && !u.pin) {
     const btn = document.getElementById('loginSubmitBtn');
     if (btn) { btn.disabled = true; btn.innerText = 'กำลังตรวจสอบ...'; }
     try {
@@ -1767,7 +1776,6 @@ async function submitLogin() {
       if (res && res.ok && res.user) {
         verifiedOk = true;
       } else if (res && res.ok && !res.user) {
-        // Older Code.gs without server-side login deployed yet
         if (u.pin && pin === u.pin) {
           verifiedOk = true;
         } else {
