@@ -337,9 +337,9 @@ function updateStockTableOnly() {
 
   const kpiEl = document.getElementById('stockKpiGrid');
   if (kpiEl) kpiEl.innerHTML = `
-    <div class="kpi-box"><small>รายการที่แสดงทั้งหมด</small><div class="num">${filtered.length}</div></div>
-    <div class="kpi-box" style="background:#fff1f2;border-top-color:#e11d48"><small>ต้องดำเนินการสั่งซื้อเพิ่ม</small><div class="num" style="color:#be123c">${needCount}</div></div>
-    <div class="kpi-box" style="background:#ecfdf5;border-top-color:#10b981"><small>สถานะปกติ (OK)</small><div class="num" style="color:#047857">${okCount}</div></div>`;
+    <div class="kpi-box" style="background:#f8fafc;border-color:#cbd5e1"><small>รายการที่แสดงทั้งหมด</small><div class="num" style="color:#0f172a">${filtered.length}</div></div>
+    <div class="kpi-box" style="background:#fef2f2;border-color:#fca5a5"><small>ต้องดำเนินการสั่งซื้อเพิ่ม</small><div class="num" style="color:#dc2626">${needCount}</div></div>
+    <div class="kpi-box" style="background:#f0fdf4;border-color:#86efac"><small>สถานะปกติ (OK)</small><div class="num" style="color:#16a34a">${okCount}</div></div>`;
 
   let grouped = {};
   filtered.forEach(i => { (grouped[i.group] = grouped[i.group] || []).push(i); });
@@ -372,7 +372,7 @@ function updateStockTableOnly() {
         : `<span class="dashed-box">.........</span>`;
       return `<tr class="${hidePrintCls}">
         <td class="center">${idx + 1}</td>
-        <td><b>${it.name}</b></td>
+        <td>${it.name}</td>
         <td class="center"><b>${it.stock}</b></td>
         <td class="center">${it.min}</td>
         <td class="center">${it.max}</td>
