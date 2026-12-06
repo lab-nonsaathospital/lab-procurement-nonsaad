@@ -1999,6 +1999,8 @@ function closeModal() { document.getElementById('modalBackdrop').style.display =
 async function syncToApi(action, payload) {
   if (!STATE.apiUrl) return;
   const actor = STATE.currentUser ? `${STATE.currentUser.name} (${STATE.currentUser.position || ''})` : 'WebApp';
+  const connEl = document.getElementById('connStatus');
+  if (connEl) connEl.innerText = '⏳ กำลังบันทึก...';
   try {
     const r = await fetch(STATE.apiUrl, {
       method: 'POST',
@@ -2006,11 +2008,17 @@ async function syncToApi(action, payload) {
     });
     const res = await r.json();
     if (!res || !res.ok) {
+      if (connEl) connEl.innerText = 'เชื่อม Google Sheets แล้ว';
       alert('⚠️ แจ้งเตือนจาก Google Sheets: ' + ((res && res.error) || 'ไม่สามารถบันทึกได้'));
       return false;
     }
+    if (connEl) {
+      const hm = new Date().toTimeString().slice(0, 5);
+      connEl.innerText = `✔ บันทึกแล้ว (${hm})`;
+    }
     return true;
   } catch (e) {
+    if (connEl) connEl.innerText = 'เชื่อม Google Sheets แล้ว';
     console.warn('API sync:', e);
     alert(`⚠️ ไม่สามารถเชื่อมต่อ Google Sheets ได้ (${e.message})\n\nกรุณาตรวจสอบ:\n1. ใน Apps Script → Deploy → Manage deployments ต้องตั้ง "ผู้มีสิทธิ์เข้าถึง (Who has access)" = "ทุกคน (Anyone)"\n2. กด Deploy เป็น "เวอร์ชันใหม่ (New version)" และกดให้สิทธิ์ (Authorize) แล้ว\n3. URL ในปุ่มตั้งค่าต้องลงท้ายด้วย /exec`);
     return false;
@@ -2041,6 +2049,11 @@ async function loadFromGoogleSheets(forceSync) {
       if (data.notifyCfg) STATE.notifyCfg = data.notifyCfg;
       saveState();
       render();
+      const connAfter = document.getElementById('connStatus');
+      if (connAfter) {
+        const hm = new Date().toTimeString().slice(0, 5);
+        connAfter.innerText = `✔ ซิงก์แล้ว (${hm})`;
+      }
     } else if (data && data.error) {
       if (connEl) connEl.innerText = 'เชื่อม Google Sheets แล้ว';
       alert('⚠️ Google Sheets แจ้งเตือน: ' + data.error);
