@@ -266,6 +266,7 @@
           <span id="timeLabel" style="font-size:13.5px;color:#475569;font-weight:600;margin-left:6px">บทที่ 1 / 8</span>
         </div>
         <div class="btn-group">
+          <button id="speedBtn" onclick="cycleSpeed()">⚡ ความเร็ว: 1.18x</button>
           <button id="musicBtn" onclick="toggleMusic()">🎵 เพลงคลอ: เปิด</button>
           <button id="voiceBtn" onclick="toggleVoice()">🔊 เสียงบรรยาย: เปิด</button>
           <button onclick="toggleFull()">⛶ เต็มจอ</button>
@@ -402,6 +403,8 @@
     let playing = false;
     let voiceOn = true;
     let musicOn = true;
+    const SPEEDS = [1.0, 1.18, 1.25, 1.35];
+    let speedIdx = 1;
     let timer = null;
     let speechSeq = 0;
     const SCENE_MS = 12000;
@@ -500,7 +503,7 @@
       }
       const src = `audio/scene_${curIdx + 1}.mp3`;
       audioPlayer = new Audio(src);
-      audioPlayer.playbackRate = 1.06;
+      audioPlayer.playbackRate = SPEEDS[speedIdx];
       audioPlayer.volume = 1.0;
       let moved = false;
       const advance = () => {
@@ -587,6 +590,13 @@
       document.getElementById('musicBtn').innerText = musicOn ? '🎵 เพลงคลอ: เปิด' : '🔇 เพลงคลอ: ปิด';
       if (musicOn && playing) startBgMusic();
       else stopBgMusic();
+    }
+
+    function cycleSpeed() {
+      speedIdx = (speedIdx + 1) % SPEEDS.length;
+      const spd = SPEEDS[speedIdx];
+      document.getElementById('speedBtn').innerText = `⚡ ความเร็ว: ${spd}x`;
+      if (audioPlayer) audioPlayer.playbackRate = spd;
     }
 
     function seekByBar(e) {
