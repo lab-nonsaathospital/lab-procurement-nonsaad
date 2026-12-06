@@ -482,33 +482,48 @@
              voices.find(v => v.lang && v.lang.toLowerCase().startsWith('th')) || null;
     }
 
+    let audioPlayer = new Audio();
+    function stopVoiceAudio() {
+      if (audioPlayer) {
+        audioPlayer.pause();
+        audioPlayer.onended = null;
+        audioPlayer.onerror = null;
+      }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
     function speakChunks(chunks, seqId, onDone) {
-      if (!voiceOn || !('speechSynthesis' in window)) {
+      stopVoiceAudio();
+      if (!voiceOn) {
         timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, SCENE_MS);
         return;
       }
-      window.speechSynthesis.cancel();
-      const thVoice = pickThaiVoice();
-      let idx = 0;
-      const nextChunk = () => {
-        if (!playing || seqId !== speechSeq) return;
-        if (idx >= chunks.length) {
-          timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, 750);
+      const src = `audio/scene_${curIdx + 1}.mp3`;
+      audioPlayer = new Audio(src);
+      audioPlayer.playbackRate = 1.06;
+      audioPlayer.volume = 1.0;
+      let moved = false;
+      const advance = () => {
+        if (!moved && playing && seqId === speechSeq) {
+          moved = true;
+          timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, 650);
+        }
+      };
+      audioPlayer.onended = advance;
+      audioPlayer.onerror = () => {
+        // Fallback to browser TTS if MP3 unavailable
+        if (!('speechSynthesis' in window)) {
+          timer = setTimeout(() => { if (seqId === speechSeq) onDone(); }, SCENE_MS);
           return;
         }
-        const utt = new SpeechSynthesisUtterance(chunks[idx++]);
+        const utt = new SpeechSynthesisUtterance(chunks.join(' '));
         utt.lang = 'th-TH';
         utt.rate = 1.04;
-        utt.pitch = 1.06;
-        if (thVoice) utt.voice = thVoice;
-        window._curUtt = utt;
-        let moved = false;
-        const advance = () => { if (!moved) { moved = true; nextChunk(); } };
         utt.onend = advance;
         utt.onerror = advance;
         window.speechSynthesis.speak(utt);
       };
-      nextChunk();
+      audioPlayer.play().catch(audioPlayer.onerror);
     }
 
     function playLoop() {
@@ -533,7 +548,7 @@
       speechSeq++;
       clearTimeout(timer);
       stopBgMusic();
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopVoiceAudio();
       document.getElementById('playBtn').innerText = '▶ เล่นวิดีโอนำเสนอ';
     }
 
@@ -552,7 +567,7 @@
       curIdx = idx;
       speechSeq++;
       clearTimeout(timer);
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopVoiceAudio();
       if (playing) playLoop();
       else renderScene();
     }
@@ -563,7 +578,7 @@
     function toggleVoice() {
       voiceOn = !voiceOn;
       document.getElementById('voiceBtn').innerText = voiceOn ? '🔊 เสียงบรรยาย: เปิด' : '🔇 เสียงบรรยาย: ปิด';
-      if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (!voiceOn) stopVoiceAudio();
       if (playing) goToScene(curIdx);
     }
 
