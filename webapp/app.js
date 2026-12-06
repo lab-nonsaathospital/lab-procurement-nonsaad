@@ -1813,8 +1813,8 @@ function openSettings() {
       <div class="field" style="flex:2"><label>LINE OA Channel Access Token (แจ้งเตือน PR ใหม่เข้า LINE)</label>
         <input id="sLineToken" type="password" value="${(STATE.notifyCfg && STATE.notifyCfg.lineToken) || ''}" placeholder="วาง Channel access token จาก LINE Developers (ไม่บังคับ)">
       </div>
-      <div class="field"><label>LINE User ID หรือ Group ID ปลายทาง</label>
-        <input id="sLineToId" value="${(STATE.notifyCfg && STATE.notifyCfg.lineToId) || ''}" placeholder="ขึ้นต้นด้วย U... หรือ C...">
+      <div class="field"><label>LINE User ID / Group ID (ใส่หลาย ID คั่นด้วย , )</label>
+        <input id="sLineToId" value="${(STATE.notifyCfg && STATE.notifyCfg.lineToId) || ''}" placeholder="เช่น Uxxx, Uyyy หรือ Cxxx (กลุ่ม)">
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -1917,7 +1917,10 @@ function copyMobileSyncLink() {
 
 async function testLineNotify() {
   if (!STATE.apiUrl) return;
-  if (await syncToApi('testLineNotify', {})) {
+  const lineToken = document.getElementById('sLineToken') ? document.getElementById('sLineToken').value.trim() : '';
+  const lineToId = document.getElementById('sLineToId') ? document.getElementById('sLineToId').value.trim() : '';
+  if (!lineToken || !lineToId) return alert('⚠️ กรุณากรอก LINE OA Channel Access Token และ LINE User/Group ID ก่อนกดทดสอบ');
+  if (await syncToApi('testLineNotify', { lineToken, lineToId })) {
     alert('✅ ส่งข้อความทดสอบเข้า LINE OA เรียบร้อยแล้ว! (เช็กในแชท/กลุ่ม LINE ได้เลยครับ)');
   }
 }
@@ -1962,7 +1965,7 @@ async function testApiConnection() {
   }
 }
 
-function saveSettings() {
+async function saveSettings() {
   const api = document.getElementById('sApi').value.trim();
   if (api && (!api.startsWith('https://script.google.com/macros/') || !api.endsWith('/exec'))) {
     alert('❌ URL ของ Apps Script Web App ไม่ถูกต้อง\nต้องขึ้นต้นด้วย https://script.google.com/macros/s/... และลงท้ายด้วย /exec');
@@ -1980,8 +1983,8 @@ function saveSettings() {
     if (inp && inp.value.trim()) u.pin = inp.value.trim();
   });
   saveState();
-  syncToApi('saveUsers', { users: STATE.users });
-  syncToApi('saveAppSettings', {
+  await syncToApi('saveUsers', { users: STATE.users });
+  await syncToApi('saveAppSettings', {
     geminiKey: STATE.geminiKey,
     lineToken: STATE.notifyCfg.lineToken,
     lineToId: STATE.notifyCfg.lineToId
