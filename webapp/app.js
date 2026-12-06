@@ -899,6 +899,7 @@ function openReceiveModal(poIdx) {
   if (!isStaffOrAdmin()) return alert('🔒 เฉพาะผู้รับผิดชอบคลัง หรือ Admin เท่านั้นที่ตรวจรับสินค้าได้');
   const p = STATE.pos[poIdx];
   const rem = p.ordered - p.received;
+  const vInfo = STATE.vendors.find(x => x.name === p.vendor || x.vendorId === p.vendor) || {};
   document.getElementById('modalBody').innerHTML = `
     <h3 style="margin-top:0">บันทึกตรวจรับสินค้า: ${p.poId}</h3>
     <p style="margin:4px 0 12px 0"><b>${p.name}</b><br><small style="color:#475569">บริษัท: ${p.vendor} | ค้างรับ: <b style="color:#dc2626">${rem}</b></small></p>
@@ -935,10 +936,19 @@ function openReceiveModal(poIdx) {
         <div class="field"><label>เอกสาร CoA</label><select id="mCoa"><option>ครบ</option><option>ไม่ครบ</option><option>ไม่ต้องมี</option></select></div>
         <div class="field"><label>สถานะปล่อยคลัง</label><select id="mRel"><option>พร้อมใช้</option><option>Quarantine (รอผล QC)</option><option>ปฏิเสธรับ</option></select></div>
       </div>
-      <div class="toolbar" style="margin-bottom:0">
+      <div class="toolbar" style="margin-bottom:8px">
         <div class="field"><label>หมายเหตุ / เลข NC</label><input id="mNote" placeholder="ระบุหมายเหตุ (ถ้ามี)"></div>
         <div class="field" style="flex:2"><label>ลิงก์เอกสาร CoA / รูปใบส่งของ (Google Drive)</label><input id="mDoc" placeholder="วางลิงก์ Google Drive (ถ้ามี)"></div>
         <div class="field" style="min-width:130px"><label>ประเภท</label><label style="display:flex;align-items:center;gap:6px;padding-top:6px"><input id="mFree" type="checkbox" style="width:auto"> ของแถม (0 บ.)</label></div>
+      </div>
+      <div style="border-top:1px dashed #cbd5e1;padding-top:8px;margin-top:4px">
+        <div style="font-size:12.5px;font-weight:700;color:#475569;margin-bottom:6px">ข้อมูลผู้ขายสำหรับ F-LAB-91 (แก้ไข/เพิ่มได้ก่อนบันทึก):</div>
+        <div class="toolbar" style="margin-bottom:0">
+          <div class="field" style="flex:2"><label>ที่อยู่ผู้ขาย</label><input id="mVAddr" value="${vInfo.addr && vInfo.addr !== '-' ? vInfo.addr : ''}" placeholder="ที่อยู่บริษัทผู้ขาย"></div>
+          <div class="field"><label>โทรศัพท์ผู้ขาย</label><input id="mVTel" value="${vInfo.tel && vInfo.tel !== '-' ? vInfo.tel : ''}" placeholder="เบอร์โทรบริษัท"></div>
+          <div class="field"><label>ชื่อผู้แทนจำหน่าย</label><input id="mVRep" value="${vInfo.rep && vInfo.rep !== '-' ? vInfo.rep : ''}" placeholder="ชื่อผู้แทน"></div>
+          <div class="field"><label>โทรผู้แทนจำหน่าย</label><input id="mVRepTel" value="${vInfo.repTel && vInfo.repTel !== '-' ? vInfo.repTel : ''}" placeholder="เบอร์โทรผู้แทน"></div>
+        </div>
       </div>
     </details>
     <div style="display:flex;gap:10px;justify-content:flex-end">
@@ -1040,6 +1050,10 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
     if (parsed.qty && Number(parsed.qty) > 0 && Number(parsed.qty) <= maxRem) document.getElementById('mQty').value = Number(parsed.qty);
     if (parsed.temp && document.getElementById('mTemp')) document.getElementById('mTemp').value = parsed.temp;
     if (parsed.note && document.getElementById('mNote')) document.getElementById('mNote').value = parsed.note;
+    if (parsed.vendorAddr && document.getElementById('mVAddr')) document.getElementById('mVAddr').value = parsed.vendorAddr;
+    if (parsed.vendorTel && document.getElementById('mVTel')) document.getElementById('mVTel').value = parsed.vendorTel;
+    if (parsed.vendorRep && document.getElementById('mVRep')) document.getElementById('mVRep').value = parsed.vendorRep;
+    if (parsed.vendorRepTel && document.getElementById('mVRepTel')) document.getElementById('mVRepTel').value = parsed.vendorRepTel;
 
     window._ocrVendorInfo = {
       addr: parsed.vendorAddr || '',
@@ -1114,6 +1128,7 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
 function submitReceive(poIdx) {
   const p = STATE.pos[poIdx];
   const rem = p.ordered - p.received;
+  const vInfo = STATE.vendors.find(x => x.name === p.vendor || x.vendorId === p.vendor) || {};
   const qty = Number(document.getElementById('mQty').value);
   if (qty <= 0 || qty > rem) return alert(`❌ Poka-Yoke: จำนวนรับ (${qty}) ต้องอยู่ระหว่าง 1 ถึง ${rem}`);
   if (window._ocrMismatch && !confirm(`🚨 Poka-Yoke: รายการสินค้าในบิลที่ถ่ายไม่ตรงกับออเดอร์ที่เลือก (${p.name})!\nยืนยันว่าต้องการรับเข้าจริงหรือไม่?`)) return;
@@ -1142,19 +1157,23 @@ function submitReceive(poIdx) {
     const it = STATE.items.find(x => x.itemId === p.itemId);
     if (it) it.stock += qty;
   }
-  // Auto-save vendor address/tel/rep extracted from invoice into STATE.vendors for F-LAB-91!
-  if (window._ocrVendorInfo && p.vendor) {
-    let vObj = STATE.vendors.find(x => x.name === p.vendor);
+  // Auto-save vendor address/tel/rep from form or OCR into STATE.vendors for F-LAB-91!
+  const vAddrIn = (document.getElementById('mVAddr') ? document.getElementById('mVAddr').value.trim() : '') || (window._ocrVendorInfo && window._ocrVendorInfo.addr) || '';
+  const vTelIn = (document.getElementById('mVTel') ? document.getElementById('mVTel').value.trim() : '') || (window._ocrVendorInfo && window._ocrVendorInfo.tel) || '';
+  const vRepIn = (document.getElementById('mVRep') ? document.getElementById('mVRep').value.trim() : '') || (window._ocrVendorInfo && window._ocrVendorInfo.rep) || '';
+  const vRepTelIn = (document.getElementById('mVRepTel') ? document.getElementById('mVRepTel').value.trim() : '') || (window._ocrVendorInfo && window._ocrVendorInfo.repTel) || '';
+  if (p.vendor && (vAddrIn || vTelIn || vRepIn || vRepTelIn)) {
+    let vObj = STATE.vendors.find(x => x.name === p.vendor || x.vendorId === p.vendor);
     if (!vObj) {
       vObj = { vendorId: p.vendorId || 'V-' + String(STATE.vendors.length + 1).padStart(3, '0'), name: p.vendor, addr: '', tel: '', rep: '', repTel: '', type: 'ตัวแทนจำหน่าย' };
       STATE.vendors.push(vObj);
     }
-    if (window._ocrVendorInfo.addr) vObj.addr = window._ocrVendorInfo.addr;
-    if (window._ocrVendorInfo.tel) vObj.tel = window._ocrVendorInfo.tel;
-    if (window._ocrVendorInfo.rep) vObj.rep = window._ocrVendorInfo.rep;
-    if (window._ocrVendorInfo.repTel) vObj.repTel = window._ocrVendorInfo.repTel;
-    window._ocrVendorInfo = null;
+    if (vAddrIn) vObj.addr = vAddrIn;
+    if (vTelIn) vObj.tel = vTelIn;
+    if (vRepIn) vObj.rep = vRepIn;
+    if (vRepTelIn) vObj.repTel = vRepTelIn;
   }
+  window._ocrVendorInfo = null;
   addLog('RECEIVE', `${rcvId} (${p.poId}) รับ ${qty} | บิล:${inv} | Lot:${lot} | ${rel}${recObj.isFreebie ? ' [ของแถม]' : ''}`);
   saveState();
   syncToApi('receive', recObj);
@@ -1329,6 +1348,7 @@ function renderEvalTab() {
 
 function openEvalModal(delivIdx) {
   const d = window._pendingDeliveries[delivIdx];
+  const v = STATE.vendors.find(x => x.name === d.vendor || x.vendorId === d.vendor) || {};
   const diffDays = (d.orderDate && d.recDate) ? (new Date(d.recDate) - new Date(d.orderDate)) / 86400000 : 0;
   const onTime = diffDays <= 14;
 
@@ -1346,12 +1366,21 @@ function openEvalModal(delivIdx) {
     });
   });
 
+  const vTypes = ['ตัวแทนจำหน่าย', 'ผู้ผลิตและจัดจำหน่าย', 'ตัวแทนจำหน่ายแต่ผู้เดียว', 'ผู้รับจ้าง'];
+  const curType = v.type || 'ตัวแทนจำหน่าย';
   document.getElementById('modalBody').innerHTML = `
     <h3 style="margin-top:0">⭐ ประเมินผู้ขายรายเก่า (F-LAB-91): ${d.vendor}</h3>
     <p>รอบส่งวันที่ <b>${toThaiShort(d.recDate)}</b> | บิล: <b>${d.invoiceNo}</b> | รายการ: ${d.items.join(', ')}</p>
     <div class="toolbar">
       <div class="field"><label>เลขที่บิล (Invoice)</label><input id="fInv" value="${d.invoiceNo}"></div>
+      <div class="field"><label>ประเภทผู้ขาย</label><select id="fVType">${vTypes.map(t => `<option ${curType===t?'selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label>ผู้ประเมิน (ฟิกชื่อหัวหน้า)</label><input id="fUser" value="${HEAD_FIXED_NAME}" readonly style="background:#f1f5f9"></div>
+    </div>
+    <div class="toolbar">
+      <div class="field" style="flex:2"><label>ที่อยู่ผู้ขาย</label><input id="fVAddr" value="${v.addr && v.addr !== '-' ? v.addr : ''}" placeholder="ระบุที่อยู่ผู้ขาย"></div>
+      <div class="field"><label>โทรศัพท์ผู้ขาย</label><input id="fVTel" value="${v.tel && v.tel !== '-' ? v.tel : ''}" placeholder="เบอร์โทรบริษัท"></div>
+      <div class="field"><label>ชื่อผู้แทนจำหน่าย</label><input id="fVRep" value="${v.rep && v.rep !== '-' ? v.rep : ''}" placeholder="ชื่อผู้แทน"></div>
+      <div class="field"><label>โทรผู้แทนจำหน่าย</label><input id="fVRepTel" value="${v.repTel && v.repTel !== '-' ? v.repTel : ''}" placeholder="เบอร์โทรผู้แทน"></div>
     </div>
     <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -1363,7 +1392,22 @@ function openEvalModal(delivIdx) {
 
 function saveEval(delivIdx) {
   const d = window._pendingDeliveries[delivIdx];
-  const v = STATE.vendors.find(x => x.name === d.vendor) || {};
+  let v = STATE.vendors.find(x => x.name === d.vendor || x.vendorId === d.vendor);
+  if (!v) {
+    v = { vendorId: 'V-' + String(STATE.vendors.length + 1).padStart(3, '0'), name: d.vendor, addr: '', tel: '', rep: '', repTel: '', type: 'ตัวแทนจำหน่าย' };
+    STATE.vendors.push(v);
+  }
+  const fAddr = document.getElementById('fVAddr').value.trim();
+  const fTel = document.getElementById('fVTel').value.trim();
+  const fRep = document.getElementById('fVRep').value.trim();
+  const fRepTel = document.getElementById('fVRepTel').value.trim();
+  const fType = document.getElementById('fVType').value;
+  if (fAddr) v.addr = fAddr;
+  if (fTel) v.tel = fTel;
+  if (fRep) v.rep = fRep;
+  if (fRepTel) v.repTel = fRepTel;
+  if (fType) v.type = fType;
+
   const crit = Array.from(document.querySelectorAll('.f91-sel')).map(s => s.value);
   const passCount = crit.filter(x => x === 'ผ่าน').length;
   const failCount = crit.filter(x => x === 'ไม่ผ่าน').length;
@@ -1373,8 +1417,8 @@ function saveEval(delivIdx) {
 
   const evalObj = {
     evalId, deliveryKey: d.deliveryKey, poId: d.poId, vendorId: v.vendorId || 'V-001', vendorName: d.vendor,
-    vendorAddr: v.addr || '-', vendorTel: v.tel || '-', vendorRep: v.rep || '-',
-    vendorRepTel: v.repTel || '-', vendorType: v.type || 'ตัวแทนจำหน่าย',
+    vendorAddr: fAddr || v.addr || '-', vendorTel: fTel || v.tel || '-', vendorRep: fRep || v.rep || '-',
+    vendorRepTel: fRepTel || v.repTel || '-', vendorType: fType || v.type || 'ตัวแทนจำหน่าย',
     invoiceNo: document.getElementById('fInv').value, orderDate: d.orderDate, recDate: d.recDate,
     criteria: crit, passCount, failCount, pct, result,
     evaluator: document.getElementById('fUser').value, evalDate: todayIso()
@@ -1389,6 +1433,15 @@ function saveEval(delivIdx) {
 
 function openEditEvalModal(evalIdx) {
   const e = STATE.evals[evalIdx];
+  const vObj = STATE.vendors.find(x => x.name === e.vendorName || x.vendorId === e.vendorName) || {};
+  const vDisp = vObj.name || e.vendorName;
+  const curAddr = (e.vendorAddr && e.vendorAddr !== '-') ? e.vendorAddr : (vObj.addr && vObj.addr !== '-' ? vObj.addr : '');
+  const curTel = (e.vendorTel && e.vendorTel !== '-') ? e.vendorTel : (vObj.tel && vObj.tel !== '-' ? vObj.tel : '');
+  const curRep = (e.vendorRep && e.vendorRep !== '-') ? e.vendorRep : (vObj.rep && vObj.rep !== '-' ? vObj.rep : '');
+  const curRepTel = (e.vendorRepTel && e.vendorRepTel !== '-') ? e.vendorRepTel : (vObj.repTel && vObj.repTel !== '-' ? vObj.repTel : '');
+  const curType = e.vendorType || vObj.type || 'ตัวแทนจำหน่าย';
+  const vTypes = ['ตัวแทนจำหน่าย', 'ผู้ผลิตและจัดจำหน่าย', 'ตัวแทนจำหน่ายแต่ผู้เดียว', 'ผู้รับจ้าง'];
+
   let qIdx = 0, rows = '';
   FLAB91_CRITERIA.forEach(grp => {
     grp.items.forEach((txt, i) => {
@@ -1404,10 +1457,17 @@ function openEditEvalModal(evalIdx) {
     });
   });
   document.getElementById('modalBody').innerHTML = `
-    <h3 style="margin-top:0">แก้ไขแบบประเมินผู้ขาย (${e.evalId}): ${e.vendorName}</h3>
+    <h3 style="margin-top:0">แก้ไขแบบประเมินผู้ขาย (${e.evalId}): ${vDisp}</h3>
     <div class="toolbar">
       <div class="field"><label>เลขที่บิล (Invoice)</label><input id="feInv" value="${e.invoiceNo || ''}"></div>
+      <div class="field"><label>ประเภทผู้ขาย</label><select id="feVType">${vTypes.map(t => `<option ${curType===t?'selected':''}>${t}</option>`).join('')}</select></div>
       <div class="field"><label>ผู้ประเมิน</label><input value="${HEAD_FIXED_NAME}" readonly style="background:#f1f5f9"></div>
+    </div>
+    <div class="toolbar">
+      <div class="field" style="flex:2"><label>ที่อยู่ผู้ขาย</label><input id="feVAddr" value="${curAddr}" placeholder="ระบุที่อยู่ผู้ขาย"></div>
+      <div class="field"><label>โทรศัพท์ผู้ขาย</label><input id="feVTel" value="${curTel}" placeholder="เบอร์โทรบริษัท"></div>
+      <div class="field"><label>ชื่อผู้แทนจำหน่าย</label><input id="feVRep" value="${curRep}" placeholder="ชื่อผู้แทน"></div>
+      <div class="field"><label>โทรผู้แทนจำหน่าย</label><input id="feVRepTel" value="${curRepTel}" placeholder="เบอร์โทรผู้แทน"></div>
     </div>
     <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
     <div style="display:flex;gap:8px;justify-content:flex-end">
@@ -1426,7 +1486,18 @@ function saveEditEval(evalIdx) {
   const pct = (passCount + failCount) > 0 ? ((passCount / (passCount + failCount)) * 100).toFixed(2) : '0.00';
   const result = Number(pct) > 80 ? 'ผ่าน' : 'ไม่ผ่าน';
 
+  const feAddr = document.getElementById('feVAddr').value.trim();
+  const feTel = document.getElementById('feVTel').value.trim();
+  const feRep = document.getElementById('feVRep').value.trim();
+  const feRepTel = document.getElementById('feVRepTel').value.trim();
+  const feType = document.getElementById('feVType').value;
+
   e.invoiceNo = document.getElementById('feInv').value.trim() || '-';
+  e.vendorAddr = feAddr || '-';
+  e.vendorTel = feTel || '-';
+  e.vendorRep = feRep || '-';
+  e.vendorRepTel = feRepTel || '-';
+  e.vendorType = feType;
   e.criteria = crit;
   e.passCount = passCount;
   e.failCount = failCount;
@@ -1434,6 +1505,15 @@ function saveEditEval(evalIdx) {
   e.result = result;
   e.evaluator = HEAD_FIXED_NAME;
   e.evalDate = todayIso();
+
+  const vObj = STATE.vendors.find(x => x.name === e.vendorName || x.vendorId === e.vendorName);
+  if (vObj) {
+    if (feAddr) vObj.addr = feAddr;
+    if (feTel) vObj.tel = feTel;
+    if (feRep) vObj.rep = feRep;
+    if (feRepTel) vObj.repTel = feRepTel;
+    if (feType) vObj.type = feType;
+  }
 
   addLog('EDIT_FLAB91', `แก้ไข ${e.evalId} (${e.vendorName}) -> ${pct}% (${result})`);
   saveState();
@@ -1459,7 +1539,7 @@ function printFLab91(idx) {
     });
   });
 
-  const vObj = STATE.vendors.find(x => x.name === e.vendorName) || {};
+  const vObj = STATE.vendors.find(x => x.name === e.vendorName || x.vendorId === e.vendorName) || {};
   const vAddr = (e.vendorAddr && e.vendorAddr !== '-') ? e.vendorAddr : (vObj.addr || '-');
   const vTel = (e.vendorTel && e.vendorTel !== '-') ? e.vendorTel : (vObj.tel || '-');
   const vRep = (e.vendorRep && e.vendorRep !== '-') ? e.vendorRep : (vObj.rep || '-');
