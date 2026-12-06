@@ -998,7 +998,7 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
   stEl.innerText = '⏳ กำลังอ่านและแยกข้อมูลจากรูปด้วย AI...';
   try {
     const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" if not found, do not guess): {"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":""}.';
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mimeType, data: b64 } }] }] })
