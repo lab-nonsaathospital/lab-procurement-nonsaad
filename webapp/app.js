@@ -1719,7 +1719,11 @@ function openSettings() {
         <input id="sGem" type="password" value="${STATE.geminiKey || ''}" placeholder="AIza... (ไม่บังคับ)">
       </div>
     </div>
-    ${STATE.apiUrl ? `<div style="margin-bottom:10px"><button class="btn btn-outline" onclick="copyMobileSyncLink()">📋 คัดลอกลิงก์เปิดในมือถือ (เชื่อม Google Sheets อัตโนมัติ)</button></div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button type="button" class="btn btn-outline" onclick="testApiConnection()">🔍 ทดสอบการเชื่อมต่อ Apps Script</button>
+      ${STATE.apiUrl ? `<button type="button" class="btn btn-outline" onclick="copyMobileSyncLink()">📋 คัดลอกลิงก์เปิดในมือถือ (เชื่อม Google Sheets อัตโนมัติ)</button>` : ''}
+    </div>
+    <div id="apiTestResult" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:8px;font-size:13px"></div>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">
     <h4 style="margin:0 0 8px 0">รายชื่อผู้ใช้งาน & เปลี่ยนรหัส PIN</h4>
     <table><tr><th>ชื่อ-นามสกุล</th><th>ตำแหน่ง</th><th>บทบาท</th><th>PIN</th><th>จัดการ</th></tr>${userRows}</table>
@@ -1769,8 +1773,53 @@ function copyMobileSyncLink() {
   navigator.clipboard.writeText(link).then(() => alert('คัดลอกลิงก์สำหรับเปิดในมือถือแล้ว! ส่งลิงก์นี้เข้า LINE เพื่อเปิดบนมือถือได้เลยครับ'));
 }
 
+async function testApiConnection() {
+  const urlInp = (document.getElementById('sApi') ? document.getElementById('sApi').value.trim() : STATE.apiUrl) || '';
+  const secInp = (document.getElementById('sSec') ? document.getElementById('sSec').value.trim() : STATE.apiSecret) || '';
+  const box = document.getElementById('apiTestResult');
+  if (!box) return;
+  box.style.display = 'block';
+  if (!urlInp) {
+    box.style.background = '#fef2f2'; box.style.border = '1px solid #fecaca'; box.style.color = '#991b1b';
+    box.innerHTML = '⚠️ กรุณาวาง URL ของ Apps Script Web App ก่อนกดทดสอบ';
+    return;
+  }
+  if (!urlInp.startsWith('https://script.google.com/macros/') || !urlInp.endsWith('/exec')) {
+    box.style.background = '#fef2f2'; box.style.border = '1px solid #fecaca'; box.style.color = '#991b1b';
+    box.innerHTML = '❌ <b>URL ไม่ถูกต้อง:</b> ลิงก์ Web App ต้องขึ้นต้นด้วย <code>https://script.google.com/macros/s/...</code> และลงท้ายด้วย <code>/exec</code> เท่านั้น (ห้ามใช้ลิงก์ <code>/edit</code> หรือ <code>/dev</code>)';
+    return;
+  }
+  box.style.background = '#eff6ff'; box.style.border = '1px solid #bfdbfe'; box.style.color = '#1e40af';
+  box.innerHTML = '⏳ กำลังทดสอบเชื่อมต่อ Google Apps Script...';
+  try {
+    const sep = urlInp.includes('?') ? '&' : '?';
+    const full = secInp ? `${urlInp}${sep}secret=${encodeURIComponent(secInp)}` : urlInp;
+    const r = await fetch(full);
+    const data = await r.json();
+    if (data && data.ok) {
+      box.style.background = '#ecfdf5'; box.style.border = '1px solid #a7f3d0'; box.style.color = '#065f46';
+      box.innerHTML = `✅ <b>เชื่อมต่อสำเร็จ!</b> พบข้อมูลวัสดุ ${data.items ? data.items.length : 0} รายการ, ผู้ใช้ ${data.users ? data.users.length : 0} บัญชี`;
+    } else {
+      box.style.background = '#fef2f2'; box.style.border = '1px solid #fecaca'; box.style.color = '#991b1b';
+      box.innerHTML = `⚠️ เชื่อมต่อถึง Apps Script แล้ว แต่ระบบแจ้งเตือน: <b>${(data && data.error) || 'Unknown error'}</b>`;
+    }
+  } catch (e) {
+    box.style.background = '#fef2f2'; box.style.border = '1px solid #fecaca'; box.style.color = '#991b1b';
+    box.innerHTML = `❌ <b>เชื่อมต่อไม่สำเร็จ (${e.message})</b><br>
+      สาเหตุที่พบบ่อย:<br>
+      1. ใน Apps Script → <b>Deploy → Manage deployments</b> ยังไม่ได้ตั้ง <b>ผู้มีสิทธิ์เข้าถึง (Who has access) = "ทุกคน (Anyone)"</b><br>
+      2. ยังไม่ได้กด <b>Deploy เวอร์ชันใหม่ (New version)</b> และกด <b>ให้สิทธิ์ (Authorize access)</b> หลังวางโค้ด <code>Code.gs</code><br>
+      3. ลอง <a href="${urlInp}" target="_blank" style="color:#1d4ed8;text-decoration:underline">คลิกเปิดลิงก์นี้ในแท็บใหม่</a> เพื่อดูว่า Google แจ้ง Error หรือถามให้ Login หรือไม่`;
+  }
+}
+
 function saveSettings() {
-  STATE.apiUrl = document.getElementById('sApi').value.trim();
+  const api = document.getElementById('sApi').value.trim();
+  if (api && (!api.startsWith('https://script.google.com/macros/') || !api.endsWith('/exec'))) {
+    alert('❌ URL ของ Apps Script Web App ไม่ถูกต้อง\nต้องขึ้นต้นด้วย https://script.google.com/macros/s/... และลงท้ายด้วย /exec');
+    return;
+  }
+  STATE.apiUrl = api;
   STATE.apiSecret = document.getElementById('sSec').value.trim();
   STATE.geminiKey = document.getElementById('sGem').value.trim();
   STATE.users.forEach((u, i) => {
@@ -1800,7 +1849,7 @@ async function syncToApi(action, payload) {
     }
   } catch (e) {
     console.warn('API sync:', e);
-    alert('⚠️ ไม่สามารถเชื่อมต่อ Google Sheets ได้ กรุณาตรวจสอบอินเทอร์เน็ตหรือ URL ของ Apps Script');
+    alert(`⚠️ ไม่สามารถเชื่อมต่อ Google Sheets ได้ (${e.message})\n\nกรุณาตรวจสอบ:\n1. ใน Apps Script → Deploy → Manage deployments ต้องตั้ง "ผู้มีสิทธิ์เข้าถึง (Who has access)" = "ทุกคน (Anyone)"\n2. กด Deploy เป็น "เวอร์ชันใหม่ (New version)" และกดให้สิทธิ์ (Authorize) แล้ว\n3. URL ในปุ่มตั้งค่าต้องลงท้ายด้วย /exec`);
   }
 }
 
