@@ -997,7 +997,7 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
   }
   stEl.innerText = '⏳ กำลังอ่านและแยกข้อมูลจากรูปด้วย AI...';
   try {
-    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" if not found, do not guess): {"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":""}.';
+    const prompt = 'Extract from this laboratory invoice or reagent box label JSON only (leave empty string "" if not found, do not guess; convert any Thai Buddhist Era year 25xx to Gregorian 20xx by subtracting 543): {"recDate":"YYYY-MM-DD","invoiceNo":"","lot":"","expDate":"YYYY-MM-DD","qty":"","packCond":"","temp":"","coa":"","qcStatus":"","releaseStatus":"","note":"","vendorAddr":"","vendorTel":"","vendorRep":"","vendorRepTel":""}.';
     const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(STATE.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1017,6 +1017,13 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
     if (parsed.temp && document.getElementById('mTemp')) document.getElementById('mTemp').value = parsed.temp;
     if (parsed.note && document.getElementById('mNote')) document.getElementById('mNote').value = parsed.note;
 
+    window._ocrVendorInfo = {
+      addr: parsed.vendorAddr || '',
+      tel: parsed.vendorTel || '',
+      rep: parsed.vendorRep || '',
+      repTel: parsed.vendorRepTel || ''
+    };
+
     const ctx = window._ocrCtx || {};
     const fields18 = [
       ['RCV_ID', ctx.rcvId || ''],
@@ -1025,6 +1032,8 @@ async function processImageForOCR(b64, mimeType, previewUrl, maxRem) {
       ['วันที่รับจริง', parsed.recDate || ''],
       ['เลขที่ใบส่งของ/Invoice', parsed.invoiceNo || ''],
       ['ผู้ขาย (อัตโนมัติ)', ctx.vendor || ''],
+      ['ที่อยู่ผู้ขาย (จากบิล)', parsed.vendorAddr || ''],
+      ['โทรผู้ขาย / ผู้แทน (จากบิล)', [parsed.vendorTel, parsed.vendorRep, parsed.vendorRepTel].filter(Boolean).join(' | ')],
       ['Item_ID', ctx.itemId || ''],
       ['ชื่อน้ำยา (อัตโนมัติ)', ctx.name || ''],
       ['Lot No.', parsed.lot || ''],
@@ -1081,6 +1090,19 @@ function submitReceive(poIdx) {
   if (rel === 'พร้อมใช้') {
     const it = STATE.items.find(x => x.itemId === p.itemId);
     if (it) it.stock += qty;
+  }
+  // Auto-save vendor address/tel/rep extracted from invoice into STATE.vendors for F-LAB-91!
+  if (window._ocrVendorInfo && p.vendor) {
+    let vObj = STATE.vendors.find(x => x.name === p.vendor);
+    if (!vObj) {
+      vObj = { vendorId: p.vendorId || 'V-' + String(STATE.vendors.length + 1).padStart(3, '0'), name: p.vendor, addr: '', tel: '', rep: '', repTel: '', type: 'ตัวแทนจำหน่าย' };
+      STATE.vendors.push(vObj);
+    }
+    if (window._ocrVendorInfo.addr) vObj.addr = window._ocrVendorInfo.addr;
+    if (window._ocrVendorInfo.tel) vObj.tel = window._ocrVendorInfo.tel;
+    if (window._ocrVendorInfo.rep) vObj.rep = window._ocrVendorInfo.rep;
+    if (window._ocrVendorInfo.repTel) vObj.repTel = window._ocrVendorInfo.repTel;
+    window._ocrVendorInfo = null;
   }
   addLog('RECEIVE', `${rcvId} (${p.poId}) รับ ${qty} | บิล:${inv} | Lot:${lot} | ${rel}${recObj.isFreebie ? ' [ของแถม]' : ''}`);
   saveState();
@@ -1256,6 +1278,12 @@ function printFLab91(idx) {
     });
   });
 
+  const vObj = STATE.vendors.find(x => x.name === e.vendorName) || {};
+  const vAddr = (e.vendorAddr && e.vendorAddr !== '-') ? e.vendorAddr : (vObj.addr || '-');
+  const vTel = (e.vendorTel && e.vendorTel !== '-') ? e.vendorTel : (vObj.tel || '-');
+  const vRep = (e.vendorRep && e.vendorRep !== '-') ? e.vendorRep : (vObj.rep || '-');
+  const vRepTel = (e.vendorRepTel && e.vendorRepTel !== '-') ? e.vendorRepTel : (vObj.repTel || '-');
+
   const vTypes = ['ผู้ผลิตและจัดจำหน่าย', 'ตัวแทนจำหน่าย', 'ตัวแทนจำหน่ายแต่ผู้เดียว', 'ผู้รับจ้าง'];
   const typeBoxes = vTypes.map(t => `<div style="margin-bottom:3px">${box(e.vendorType === t)} ${t}</div>`).join('');
 
@@ -1271,8 +1299,8 @@ function printFLab91(idx) {
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:6px">
         <div style="flex:1">
           <div><b>บริษัทผู้ขาย :</b> &nbsp; ${e.vendorName}</div>
-          <div><b>ที่อยู่ :</b> &nbsp; ${e.vendorAddr || '-'}</div>
-          <div><b>โทรศัพท์ :</b> &nbsp; ${e.vendorTel || '-'} &nbsp;&nbsp; <b>ผู้แทนจำหน่าย :</b> &nbsp; ${e.vendorRep || '-'} &nbsp;&nbsp; <b>โทรศัพท์ :</b> &nbsp; ${e.vendorRepTel || '-'}</div>
+          <div><b>ที่อยู่ :</b> &nbsp; ${vAddr}</div>
+          <div><b>โทรศัพท์ :</b> &nbsp; ${vTel} &nbsp;&nbsp; <b>ผู้แทนจำหน่าย :</b> &nbsp; ${vRep} &nbsp;&nbsp; <b>โทรศัพท์ :</b> &nbsp; ${vRepTel}</div>
           <div><b>ประเภทสินค้า/ บริการ :</b> &nbsp; วัสดุวิทยาศาสตร์</div>
         </div>
         <div style="min-width:180px;font-size:13px">${typeBoxes}</div>
