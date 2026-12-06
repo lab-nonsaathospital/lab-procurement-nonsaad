@@ -1392,6 +1392,9 @@ function openEvalModal(delivIdx) {
       <div class="field"><label>ชื่อผู้แทนจำหน่าย</label><input id="fVRep" value="${v.rep && v.rep !== '-' ? v.rep : ''}" placeholder="ชื่อผู้แทน"></div>
       <div class="field"><label>โทรผู้แทนจำหน่าย</label><input id="fVRepTel" value="${v.repTel && v.repTel !== '-' ? v.repTel : ''}" placeholder="เบอร์โทรผู้แทน"></div>
     </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">
+      <button type="button" class="btn btn-green" style="padding:6px 14px;font-size:13.5px" onclick="document.querySelectorAll('.f91-sel').forEach(s=>s.value='ผ่าน')">✔ ผ่านทั้งหมด (14 ข้อ)</button>
+    </div>
     <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
     <div style="display:flex;gap:8px;justify-content:flex-end">
       <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
@@ -1478,6 +1481,9 @@ function openEditEvalModal(evalIdx) {
       <div class="field"><label>โทรศัพท์ผู้ขาย</label><input id="feVTel" value="${curTel}" placeholder="เบอร์โทรบริษัท"></div>
       <div class="field"><label>ชื่อผู้แทนจำหน่าย</label><input id="feVRep" value="${curRep}" placeholder="ชื่อผู้แทน"></div>
       <div class="field"><label>โทรผู้แทนจำหน่าย</label><input id="feVRepTel" value="${curRepTel}" placeholder="เบอร์โทรผู้แทน"></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">
+      <button type="button" class="btn btn-green" style="padding:6px 14px;font-size:13.5px" onclick="document.querySelectorAll('.f91-edit-sel').forEach(s=>s.value='ผ่าน')">✔ ผ่านทั้งหมด (14 ข้อ)</button>
     </div>
     <table><tr><th>หมวด</th><th>รายการตรวจสอบ</th><th>ผลประเมิน</th></tr>${rows}</table><br>
     <div style="display:flex;gap:8px;justify-content:flex-end">
