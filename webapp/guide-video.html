@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>วิดีโอแนะนำระบบคลัง & จัดซื้อ-ตรวจรับ LAB | รพ.โนนสะอาด</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Sarabun', sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .player-wrap {
+      width: 100%;
+      max-width: 1040px;
+      background: #1e293b;
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+      border: 1px solid #334155;
+    }
+    .stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      min-height: 360px;
+      background: linear-gradient(135deg, #0f766e 0%, #0284c7 60%, #0f172a 100%);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 36px 48px 72px 48px;
+    }
+    .bg-orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      opacity: 0.28;
+      pointer-events: none;
+    }
+    .orb1 { width: 320px; height: 320px; background: #2dd4bf; top: -80px; right: -60px; }
+    .orb2 { width: 280px; height: 280px; background: #38bdf8; bottom: -80px; left: -60px; }
+
+    .scene-badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      margin-bottom: 12px;
+      width: fit-content;
+      backdrop-filter: blur(8px);
+    }
+    .scene-title {
+      font-size: clamp(22px, 3.2vw, 38px);
+      font-weight: 800;
+      margin: 0 0 12px 0;
+      line-height: 1.25;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.25);
+    }
+    .scene-sub {
+      font-size: clamp(14px, 1.5vw, 18px);
+      color: #e2e8f0;
+      margin: 0 0 22px 0;
+      max-width: 820px;
+      line-height: 1.55;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      z-index: 2;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 14px;
+      padding: 16px 18px;
+      backdrop-filter: blur(10px);
+      animation: fadeUp 0.45s ease both;
+    }
+    .card:nth-child(2) { animation-delay: 0.08s; }
+    .card:nth-child(3) { animation-delay: 0.16s; }
+    .card:nth-child(4) { animation-delay: 0.24s; }
+    .card h4 { margin: 0 0 6px 0; font-size: 16px; color: #5eead4; }
+    .card p { margin: 0; font-size: 14px; color: #e2e8f0; line-height: 1.5; }
+
+    .flow-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      z-index: 2;
+    }
+    .flow-step {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid #5eead4;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      animation: fadeUp 0.4s ease both;
+    }
+    .flow-arrow { font-size: 18px; color: #99f6e4; font-weight: 800; }
+
+    .subtitle-bar {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 14px;
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 9px 16px;
+      font-size: clamp(13px, 1.3vw, 15.5px);
+      color: #f8fafc;
+      text-align: center;
+      line-height: 1.45;
+      z-index: 3;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .controls {
+      background: #0f172a;
+      padding: 12px 18px;
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 7px;
+      background: #334155;
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #14b8a6, #38bdf8);
+      transition: width 0.25s linear;
+    }
+    .btn-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid #475569;
+      background: #1e293b;
+      color: #f8fafc;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: #0d9488; border-color: #14b8a6; }
+    button.primary:hover { background: #0f766e; }
+    .chapters {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding: 10px 18px 14px 18px;
+      background: #1e293b;
+      border-top: 1px solid #334155;
+    }
+    .chap-btn {
+      font-size: 12.5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: #0f172a;
+      border-color: #334155;
+      color: #cbd5e1;
+    }
+    .chap-btn.active {
+      background: #0d9488;
+      border-color: #2dd4bf;
+      color: #fff;
+    }
+    @media (max-width: 680px) {
+      .stage { aspect-ratio: auto; min-height: 440px; padding: 20px 18px 80px 18px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="player-wrap" id="playerWrap">
+    <div class="stage" id="stage">
+      <div class="bg-orb orb1"></div>
+      <div class="bg-orb orb2"></div>
+      <div id="sceneContent"></div>
+      <div class="subtitle-bar" id="subtitleBar">กด ▶ เล่นวิดีโอ เพื่อเริ่มรับชมพร้อมเสียงบรรยายภาษาไทย</div>
+    </div>
+
+    <div class="controls">
+      <div class="progress-track" onclick="seekByBar(event)"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="btn-row">
+        <div class="btn-group">
+          <button class="primary" id="playBtn" onclick="togglePlay()">▶ เล่นวิดีโอ</button>
+          <button onclick="prevScene()">⏮ ก่อนหน้า</button>
+          <button onclick="nextScene()">ถัดไป ⏭</button>
+          <span id="timeLabel" style="font-size:13px;color:#94a3b8;margin-left:6px">บทที่ 1 / 8</span>
+        </div>
+        <div class="btn-group">
+          <button id="voiceBtn" onclick="toggleVoice()">🔊 เสียงบรรยาย: เปิด</button>
+          <button onclick="toggleFull()">⛶ เต็มจอ</button>
+          <button onclick="window.open('index.html','_blank')" style="border-color:#38bdf8;color:#7dd3fc">เปิดระบบจริง ↗</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chapters" id="chapterBar"></div>
+  </div>
+
+  <script>
+    const SCENES = [
+      {
+        tab: '1. ระบบนี้คืออะไร',
+        badge: 'บทที่ 1 / 8 • ภาพรวมระบบ',
+        title: 'ระบบคลัง & จัดซื้อ–ตรวจรับ–ประเมินผู้ขาย LAB',
+        sub: 'กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด — ออกแบบเพื่อการสื่อสารและติดตามงานจัดซื้อระหว่าง "ผู้รับผิดชอบคลัง" และ "หัวหน้ากลุ่มงาน" อย่างเป็นระบบ',
+        cards: [
+          { h: '🎯 แยกเฉพาะงานจัดซื้อ-ตรวจรับ', p: 'ดึงยอดคงเหลือมาจากไฟล์คลังหลัก ไม่ปะปนกับระบบเบิกจ่ายเดิม ทำให้ใช้งานง่ายเดือนละครั้งหรือเมื่อมีของเข้า' },
+          { h: '☁️ เชื่อม Google Sheets เรียลไทม์', p: 'ทำงานได้ทั้งบนคอมพิวเตอร์และมือถือ ข้อมูลซิงก์ตรงกันทุกเครื่อง พร้อมระบบสำรองคิวเมื่อเน็ตหลุด' },
+          { h: '🔒 ปลอดภัยตามมาตรฐาน', p: 'ล็อกอินด้วย PIN เข้ารหัส SHA-256 และบันทึกประวัติย้อนหลัง (Audit Log) ทุกขั้นตอน' }
+        ],
+        narration: 'ยินดีต้อนรับสู่วิดีโอแนะนำ ระบบคลังและจัดซื้อ ตรวจรับ ประเมินผู้ขาย กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด ระบบนี้สร้างขึ้นเพื่อเป็นตัวกลางสื่อสารระหว่างผู้รับผิดชอบคลังกับหัวหน้ากลุ่มงาน ให้ติดตามการสั่งซื้อและตรวจรับได้อย่างแม่นยำ โดยแยกออกจากระบบเบิกจ่ายเดิมเพื่อความคล่องตัวครับ'
+      },
+      {
+        tab: '2. วัตถุประสงค์ & ประโยชน์',
+        badge: 'บทที่ 2 / 8 • วัตถุประสงค์และวิธีช่วยงาน',
+        title: 'ระบบนี้ช่วยแก้ปัญหาอะไรบ้าง?',
+        sub: 'เปลี่ยนจากการเช็กชีตและทักถามในแชท มาเป็นขั้นตอนมาตรฐานเดียวกันทั้งทีม',
+        cards: [
+          { h: '📉 กันสั่งซื้อซ้ำซ้อน', p: 'คำนวณยอดสุทธิจาก (คงเหลือ + ค้างรับจาก PO) อัตโนมัติ รู้ทันทีว่าตัวไหนหมดหรือควรเติม' },
+          { h: '📷 ลดเวลาคีย์มือด้วย AI', p: 'ถ่ายรูปใบส่งของให้ Gemini อ่านเลขบิล, Lot, วันหมดอายุ และชื่อผู้แทนจำหน่ายลงช่องกรอกทันที' },
+          { h: '🛡️ Poka-Yoke กันรับผิด', p: 'เตือนทันทีถ้ารูปบิลที่ถ่ายไม่ตรงกับรายการน้ำยาใน PO หรือวันที่อ่านดูเก่าผิดปกติ' },
+          { h: '💬 แจ้งเตือน LINE OA', p: 'ส่งสรุปฉบับย่อเข้า LINE ทันทีเมื่อมีขอซื้อ PR, อนุมัติ PO, ตรวจรับของ และผล QC' }
+        ],
+        narration: 'วัตถุประสงค์หลักของระบบนี้ คือลดความผิดพลาดและงานเอกสารซ้ำซ้อนครับ ระบบจะคำนวณยอดค้างรับเพื่อป้องกันการสั่งซื้อซ้ำ ใช้เอไอช่วยอ่านใบส่งของ มีระบบเตือนหากหยิบบิลผิดออเดอร์ และส่งแจ้งเตือนแบบสั้นเข้าไลน์โอเอของห้องแล็บในทุกขั้นตอนสำคัญครับ'
+      },
+      {
+        tab: '3. บทบาทผู้ใช้งาน 3 บัญชี',
+        badge: 'บทที่ 3 / 8 • ผู้ใช้งานและสิทธิ์',
+        title: 'สิทธิ์การใช้งานของทั้ง 3 บัญชี',
+        sub: 'แบ่งหน้าที่ชัดเจน ตรวจสอบย้อนหลังได้ และเปลี่ยนรหัส PIN ของตัวเองได้ที่หน้าหลัก',
+        cards: [
+          { h: '👤 ผู้รับผิดชอบคลัง (U-01)', p: 'ดูรายงานคงคลัง, เสนอซื้อ (PR), ตรวจรับของ/ถ่ายรูปบิล, แก้ไขข้อมูลตรวจรับ และปลดผล QC' },
+          { h: '👩‍⚕️ หัวหน้ากลุ่มงาน (U-02)', p: 'อนุมัติจำนวนซื้อ, อนุมัติ/ไม่อนุมัติ PR, ปิดยอด PO, ประเมินผู้ขาย F-LAB-91 และช่วยตรวจรับแทนกรณีฉุกเฉินได้' },
+          { h: '⚙️ ผู้ดูแลระบบ (Admin)', p: 'ตั้งค่าเชื่อมต่อ Google Sheets, Gemini API Key, LINE OA, จัดการบัญชีผู้ใช้ และตรวจ Audit Log' }
+        ],
+        narration: 'ระบบแบ่งผู้ใช้งานออกเป็น 3 บทบาท ได้แก่ ผู้รับผิดชอบคลัง สำหรับเสนอซื้อและตรวจรับของ หัวหน้ากลุ่มงาน สำหรับอนุมัติใบขอซื้อและประเมินผู้ขาย โดยหัวหน้าสามารถช่วยตรวจรับแทนในกรณีฉุกเฉินได้ด้วย และผู้ดูแลระบบสำหรับตั้งค่าการเชื่อมต่อ ทั้ง 3 บัญชีสามารถกดปุ่มเปลี่ยนรหัสพินของตนเองได้ที่หน้าหลักครับ'
+      },
+      {
+        tab: '4. แท็บ 1: คงคลัง & ขอซื้อ',
+        badge: 'บทที่ 4 / 8 • แท็บที่ 1',
+        title: 'แท็บ 1: รายงานคงคลัง & เสนอซื้อ (PR)',
+        sub: 'ตรวจสอบยอดคงเหลือจากไฟล์คลังหลัก แยกตามกลุ่มงาน พร้อมสีสถานะชัดเจน',
+        cards: [
+          { h: '📊 ดูสถานะทั้งคลัง', p: 'แยกสี OK (เขียว), ควรเติมทันที (เหลือง), หมด (แดง), รอของจาก PO (ฟ้า) และกรองตามกลุ่มงานได้' },
+          { h: '✍️ เสนอซื้อ & อนุมัติยอด', p: 'ผู้รับผิดชอบใส่ยอดเสนอซื้อ ส่วนหัวหน้าปรับช่องอนุมัติจำนวนซื้อ และสั่งพิมพ์รายงาน A4 ได้เหมือนหน้าจอ' },
+          { h: '📋 ส่งใบขอซื้อ (PR)', p: 'ติ๊กเลือกรายการที่ต้องการสั่งซื้อ กดส่ง PR ระบบจะออกเลข PR และแจ้งเตือนเข้า LINE OA ทันที' }
+        ],
+        narration: 'ในแท็บที่ 1 รายงานคงคลังและเสนอซื้อ ระบบจะดึงยอดคงเหลือจากไฟล์คลังหลักมาแสดงแยกตามกลุ่มงานและสีสถานะ ผู้รับผิดชอบสามารถกรอกยอดเสนอซื้อ พิมพ์รายงานให้หัวหน้าลงนาม หรือติ๊กรายการเพื่อกดส่งใบขอซื้อพีอาร์ ซึ่งจะเด้งแจ้งเตือนไปที่ไลน์ทันทีครับ'
+      },
+      {
+        tab: '5. แท็บ 2: หัวหน้าอนุมัติ & PO',
+        badge: 'บทที่ 5 / 8 • แท็บที่ 2',
+        title: 'แท็บ 2: หัวหน้าอนุมัติ & ออกใบสั่งซื้อ (PO)',
+        sub: 'หัวหน้าเปิดลิงก์จาก LINE เข้ามาพิจารณาได้จากทั้งคอมพิวเตอร์และมือถือ',
+        flow: ['📋 รับแจ้งเตือน PR ทาง LINE', '➡', '🔍 หัวหน้าตรวจรายการ & ปรับจำนวนได้', '➡', '✅ กดอนุมัติ / ❌ ไม่อนุมัติ', '➡', '📄 ออกเลข PO + แจ้งเตือนกลับเข้า LINE'],
+        narration: 'ในแท็บที่ 2 เมื่อมีใบขอซื้อเข้ามา หัวหน้าสามารถกดลิงก์จากไลน์เข้ามาตรวจสอบรายการ ปรับแก้จำนวนที่อนุมัติจริง แล้วกดอนุมัติหรือไม่อนุมัติได้ทันที เมื่ออนุมัติแล้ว ระบบจะออกเลขที่ใบสั่งซื้อพีโอให้โดยอัตโนมัติ และแจ้งเตือนกลับไปให้ผู้รับผิดชอบคลังทราบทันทีครับ'
+      },
+      {
+        tab: '6. แท็บ 3: ตรวจรับ & AI อ่านบิล',
+        badge: 'บทที่ 6 / 8 • แท็บที่ 3',
+        title: 'แท็บ 3: ติดตาม & ตรวจรับ (Partial) + AI OCR',
+        sub: 'รองรับการส่งของแบบแบ่งส่ง (Partial) ตรวจรับจากมือถือหน้างานได้ทันที',
+        cards: [
+          { h: '🔍 ค้นหา PO ได้ไว', p: 'พิมพ์ค้นหาจากเลข PO, ชื่อน้ำยา หรือชื่อบริษัทผู้ขาย และกดเปิดกล้องถ่ายรูปบิล/กล่องน้ำยา' },
+          { h: '🤖 AI อ่านบิล & Poka-Yoke', p: 'ดึงเลขบิล, Lot, วันหมดอายุ, จำนวน และที่อยู่/ผู้แทนจำหน่าย แถมเตือนทันทีหากบิลไม่ตรงกับ PO' },
+          { h: '🧪 Quarantine & ขึ้นคลังหลัก', p: 'แก้ไขข้อมูลก่อน-หลังบันทึกได้ ถ้ารอผล QC ให้พักไว้ที่ Quarantine พอผ่าน QC จึงตัดขึ้นชีต "รับ" ของคลังหลัก' }
+        ],
+        narration: 'ในแท็บที่ 3 ติดตามและตรวจรับ สามารถค้นหาใบสั่งซื้อที่ของมาส่ง กดเปิดกล้องมือถือถ่ายรูปใบส่งของให้เอไอช่วยกรอกข้อมูล พร้อมระบบเตือนหากหยิบบิลผิดออเดอร์ สามารถแก้ไขข้อมูลผู้ขายและผู้แทนจำหน่ายก่อนบันทึกได้ จากนั้นเมื่อสถานะพร้อมใช้หรือผ่านคิวซี ระบบจะส่งยอดไปบันทึกในไฟล์คลังหลักให้อัตโนมัติครับ'
+      },
+      {
+        tab: '7. แท็บ 4-5: F-LAB-91 & Audit',
+        badge: 'บทที่ 7 / 8 • แท็บที่ 4 และ 5',
+        title: 'แท็บ 4–5: ประเมินผู้ขาย F-LAB-91, AVL & Audit Log',
+        sub: 'ทุกรอบที่ตรวจรับในแท็บ 3 จะถูกส่งมารอประเมินในแท็บ 4 โดยอัตโนมัติ ไม่ตกหล่น',
+        cards: [
+          { h: '⭐ ประเมิน 14 ข้อใน 1 คลิก', p: 'มีปุ่ม "✔ ผ่านทั้งหมด (14 ข้อ)" สำหรับมือถือ แก้ไขที่อยู่/ผู้แทนจำหน่าย และพิมพ์แบบฟอร์ม F-LAB-91 (A4) ได้ทันที' },
+          { h: '📈 สรุปทะเบียน AVL รายปี', p: 'คำนวณคะแนนเฉลี่ยต่อบริษัทอัตโนมัติ แยกสถานะ Approved (>80%) หรือต้องทบทวน' },
+          { h: '📜 Audit Log ตรวจสอบย้อนหลัง', p: 'แท็บ 5 บันทึกทุกความเคลื่อนไหวว่า ใคร ทำอะไร เมื่อไหร่ เพื่อความโปร่งใสในการตรวจประเมิน' }
+        ],
+        narration: 'เมื่อตรวจรับของแล้ว รายการจะมาปรากฏในแท็บที่ 4 เพื่อประเมินผู้ขายเอฟแล็บเก้าเอ็ด โดยมีปุ่มผ่านทั้งหมด 14 ข้อในคลิกเดียวสำหรับมือถือ แก้ไขรายละเอียดผู้แทนจำหน่าย และสั่งพิมพ์แบบฟอร์มเอสี่ได้ทันที พร้อมสรุปคะแนนเอวีแอลรายปี และแท็บที่ 5 เก็บประวัติการทำงานย้อนหลังทั้งหมดครับ'
+      },
+      {
+        tab: '8. สรุปการใช้งานจริง',
+        badge: 'บทที่ 8 / 8 • เริ่มต้นใช้งาน',
+        title: 'พร้อมใช้งานร่วมกันทั้งทีม',
+        sub: 'ล็อกอินด้วย PIN ของตนเอง → ทำงานตามบทบาท → กด "ดึงข้อมูลล่าสุด" เมื่อต้องการอัปเดตสดจากคลังหลัก',
+        cards: [
+          { h: '1️⃣ เปิดจากลิงก์มือถือ / LINE', p: 'เชื่อมต่อ Google Sheets และ Gemini API Key ให้อัตโนมัติทันที' },
+          { h: '2️⃣ ทำงานจบใน 4 แท็บ', p: 'ขอซื้อ (แท็บ 1) → อนุมัติ (แท็บ 2) → ตรวจรับ (แท็บ 3) → ประเมิน F-LAB-91 (แท็บ 4)' },
+          { h: '3️⃣ เปลี่ยน PIN ได้ด้วยตนเอง', p: 'กดปุ่ม "🔑 เปลี่ยน PIN" บนแถบด้านบนได้ตลอดเวลา (รหัสถูกเข้ารหัส SHA-256 ปลอดภัย)' }
+        ],
+        narration: 'สรุปง่ายๆ การใช้งานประจำวันมีเพียง 4 ขั้นตอน คือ ขอซื้อในแท็บ 1 อนุมัติในแท็บ 2 ตรวจรับในแท็บ 3 และประเมินผู้ขายในแท็บ 4 โดยมีไลน์โอเอคอยแจ้งเตือนตลอดกระบวนการ กดปุ่มเปิดระบบจริงด้านล่างเพื่อเริ่มใช้งานได้เลยครับ ขอบคุณครับ'
+      }
+    ];
+
+    let curIdx = 0;
+    let playing = false;
+    let voiceOn = true;
+    let timer = null;
+    const SCENE_MS = 13000;
+
+    function renderChapters() {
+      document.getElementById('chapterBar').innerHTML = SCENES.map((s, i) =>
+        `<button class="chap-btn ${i===curIdx?'active':''}" onclick="goToScene(${i})">${s.tab}</button>`
+      ).join('');
+    }
+
+    function renderScene() {
+      const s = SCENES[curIdx];
+      let bodyHtml = '';
+      if (s.cards) {
+        bodyHtml = `<div class="grid">${s.cards.map(c => `<div class="card"><h4>${c.h}</h4><p>${c.p}</p></div>`).join('')}</div>`;
+      } else if (s.flow) {
+        bodyHtml = `<div class="flow-row">${s.flow.map((f, idx) =>
+          idx % 2 === 0 ? `<div class="flow-step" style="animation-delay:${idx*0.06}s">${f}</div>` : `<div class="flow-arrow">${f}</div>`
+        ).join('')}</div>`;
+      }
+      document.getElementById('sceneContent').innerHTML = `
+        <div class="scene-badge">${s.badge}</div>
+        <h2 class="scene-title">${s.title}</h2>
+        <p class="scene-sub">${s.sub}</p>
+        ${bodyHtml}`;
+      document.getElementById('subtitleBar').innerText = s.narration;
+      document.getElementById('timeLabel').innerText = `บทที่ ${curIdx + 1} / ${SCENES.length}`;
+      document.getElementById('progressFill').style.width = `${((curIdx + 1) / SCENES.length) * 100}%`;
+      renderChapters();
+    }
+
+    function speakCurrent(onDone) {
+      if (!voiceOn || !('speechSynthesis' in window)) {
+        timer = setTimeout(onDone, SCENE_MS);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utt = new SpeechSynthesisUtterance(SCENES[curIdx].narration);
+      utt.lang = 'th-TH';
+      utt.rate = 1.02;
+      const voices = window.speechSynthesis.getVoices();
+      const thVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('th'));
+      if (thVoice) utt.voice = thVoice;
+      let finished = false;
+      const doneOnce = () => { if (!finished) { finished = true; onDone(); } };
+      utt.onend = () => setTimeout(doneOnce, 700);
+      utt.onerror = () => { timer = setTimeout(doneOnce, SCENE_MS); };
+      window.speechSynthesis.speak(utt);
+    }
+
+    function playLoop() {
+      if (!playing) return;
+      renderScene();
+      speakCurrent(() => {
+        if (!playing) return;
+        if (curIdx < SCENES.length - 1) {
+          curIdx++;
+          playLoop();
+        } else {
+          stopPlay();
+        }
+      });
+    }
+
+    function stopPlay() {
+      playing = false;
+      clearTimeout(timer);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      document.getElementById('playBtn').innerText = '▶ เล่นวิดีโอ';
+    }
+
+    function togglePlay() {
+      if (playing) {
+        stopPlay();
+      } else {
+        if (curIdx === SCENES.length - 1) curIdx = 0;
+        playing = true;
+        document.getElementById('playBtn').innerText = '⏸ หยุดชั่วคราว';
+        playLoop();
+      }
+    }
+
+    function goToScene(idx) {
+      curIdx = idx;
+      clearTimeout(timer);
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (playing) playLoop();
+      else renderScene();
+    }
+
+    function nextScene() { if (curIdx < SCENES.length - 1) goToScene(curIdx + 1); }
+    function prevScene() { if (curIdx > 0) goToScene(curIdx - 1); }
+
+    function toggleVoice() {
+      voiceOn = !voiceOn;
+      document.getElementById('voiceBtn').innerText = voiceOn ? '🔊 เสียงบรรยาย: เปิด' : '🔇 เสียงบรรยาย: ปิด';
+      if (!voiceOn && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (playing) goToScene(curIdx);
+    }
+
+    function seekByBar(e) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(0.999, (e.clientX - rect.left) / rect.width));
+      goToScene(Math.floor(ratio * SCENES.length));
+    }
+
+    function toggleFull() {
+      const el = document.getElementById('playerWrap');
+      if (!document.fullscreenElement) el.requestFullscreen && el.requestFullscreen();
+      else document.exitFullscreen && document.exitFullscreen();
+    }
+
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+    renderScene();
+  </script>
+</body>
+</html>
