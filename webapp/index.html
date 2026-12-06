@@ -195,7 +195,7 @@
       header h1 { font-size: 18px; }
       nav { padding: 8px 12px; }
       main { padding: 0 10px; margin: 12px auto; }
-      .card { padding: 14px; border-radius: 14px; }
+      .card { padding: 14px; border-radius: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
       .desktop-only-table { display: none; }
       .mobile-cards { display: block; }
       .modal { padding: 18px; border-radius: 16px; }
@@ -258,7 +258,8 @@
       </div>
       <div class="header-actions">
         <span id="userBadge" class="badge b-warn"></span>
-        <button id="syncBtn" class="btn btn-outline" style="display:none" onclick="loadFromGoogleSheets()">ดึงข้อมูลล่าสุด</button>
+        <button class="btn btn-outline" onclick="openChangePinModal()">🔑 เปลี่ยน PIN</button>
+        <button id="syncBtn" class="btn btn-outline" style="display:none" onclick="loadFromGoogleSheets(true)">ดึงข้อมูลล่าสุด</button>
         <span id="connStatus" class="badge b-blue">โหมดทดลอง</span>
         <button id="settingsBtn" class="btn btn-outline" onclick="openSettings()">ตั้งค่า / จัดการผู้ใช้</button>
         <button class="btn btn-outline" style="color:#be123c;border-color:#fecdd3" onclick="logout()">ออกจากระบบ</button>

@@ -148,12 +148,14 @@ function loadState() {
     if (u.role === 'admin') u.systemRole = 'ผู้ดูแลระบบ';
   });
   if (!st.users.some(u => u.role === 'admin')) st.users.push(defaultUsers()[2]);
-  // Support ?api=...&sec=... query params for instant mobile sync!
+  // Support ?api=...&sec=...&gk=... query params for instant mobile sync!
   const qp = new URLSearchParams(window.location.search);
   const qApi = qp.get('api');
   const qSec = qp.get('sec');
+  const qGk = qp.get('gk');
   if (qApi) st.apiUrl = qApi.trim();
   if (qSec !== null) st.apiSecret = qSec.trim();
+  if (qGk) st.geminiKey = qGk.trim();
   if (!st.apiUrl && window.SEED_ITEMS && st.items.length !== window.SEED_ITEMS.filter(x => x.group && x.group.trim() !== '').length) {
     st.items = window.SEED_ITEMS.filter(x => x.group && x.group.trim() !== '').map(x => ({ ...x }));
   }
@@ -164,7 +166,7 @@ function isHeadOrAdmin() {
   return STATE.currentUser && (STATE.currentUser.role === 'head' || STATE.currentUser.role === 'admin');
 }
 function isStaffOrAdmin() {
-  return STATE.currentUser && (STATE.currentUser.role === 'staff' || STATE.currentUser.role === 'admin');
+  return STATE.currentUser && (STATE.currentUser.role === 'staff' || STATE.currentUser.role === 'head' || STATE.currentUser.role === 'admin');
 }
 
 function roleLabel(role) {
@@ -796,7 +798,12 @@ function rejectPR(prId) {
 function renderReceiveTab() {
   const canClose = isHeadOrAdmin();
   const canReceive = isStaffOrAdmin();
-  const poRows = STATE.pos.map((p, idx) => {
+  const q = (window._rcvSearch || '').trim().toLowerCase();
+  const filteredPos = STATE.pos.map((p, idx) => ({ p, idx })).filter(({ p }) => {
+    if (!q) return true;
+    return [p.poId, p.vendor, p.name, p.itemId].some(v => String(v || '').toLowerCase().includes(q));
+  });
+  const poRows = filteredPos.map(({ p, idx }) => {
     const rem = p.ordered - p.received;
     const isClosed = p.status === 'ปิดยอดแล้ว' || rem <= 0;
     const isOverdue = !isClosed && p.dueDate && todayIso() > p.dueDate;
@@ -828,7 +835,7 @@ function renderReceiveTab() {
     </td>
   </tr>`).join('');
 
-  const mobileCards = STATE.pos.map((p, idx) => {
+  const mobileCards = filteredPos.map(({ p, idx }) => {
     const rem = p.ordered - p.received;
     const isClosed = p.status === 'ปิดยอดแล้ว' || rem <= 0;
     const isOverdue = !isClosed && p.dueDate && todayIso() > p.dueDate;
@@ -868,7 +875,10 @@ function renderReceiveTab() {
 
   document.getElementById('mainContent').innerHTML = `
     <div class="card">
-      <h3 style="margin-top:0">ติดตามใบสั่งซื้อ (PO) & บันทึกตรวจรับ (รองรับมือถือ)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <h3 style="margin:0">ติดตามใบสั่งซื้อ (PO) & บันทึกตรวจรับ (รองรับมือถือ)</h3>
+        <input id="rcvSearchInput" value="${(window._rcvSearch || '').replace(/"/g, '&quot;')}" placeholder="🔍 ค้นหาเลข PO, ชื่อน้ำยา, บริษัทผู้ขาย..." style="max-width:320px;width:100%" oninput="onReceiveSearch(this.value)">
+      </div>
       <div class="desktop-only-table">
         <table>
           <tr><th>เลข PO</th><th>บริษัท</th><th>รายการ</th><th>สั่งซื้อ</th><th>รับแล้ว</th><th>ค้างรับ</th><th>กำหนดส่ง</th><th>สถานะ</th><th>ดำเนินการ</th></tr>
@@ -1799,9 +1809,20 @@ function openSettings() {
         <input id="sGem" type="password" value="${STATE.geminiKey || ''}" placeholder="AIza... (ไม่บังคับ)">
       </div>
     </div>
+    <div class="toolbar">
+      <div class="field"><label>แจ้งเตือนทาง E-mail (คั่นด้วย , ถ้ามีหลายเมล)</label>
+        <input id="sNotifEmail" value="${(STATE.notifyCfg && STATE.notifyCfg.email) || ''}" placeholder="lab@hospital.go.th (ไม่บังคับ)">
+      </div>
+      <div class="field"><label>Telegram Bot Token (แจ้งเตือน PR / ใกล้หมดอายุ)</label>
+        <input id="sTgToken" type="password" value="${(STATE.notifyCfg && STATE.notifyCfg.tgToken) || ''}" placeholder="123456:ABC... (ไม่บังคับ)">
+      </div>
+      <div class="field"><label>Telegram Chat ID</label>
+        <input id="sTgChatId" value="${(STATE.notifyCfg && STATE.notifyCfg.tgChatId) || ''}" placeholder="-100... หรือ Chat ID">
+      </div>
+    </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <button type="button" class="btn btn-outline" onclick="testApiConnection()">🔍 ทดสอบการเชื่อมต่อ Apps Script</button>
-      ${STATE.apiUrl ? `<button type="button" class="btn btn-outline" onclick="copyMobileSyncLink()">📋 คัดลอกลิงก์เปิดในมือถือ (เชื่อม Google Sheets อัตโนมัติ)</button>` : ''}
+      ${STATE.apiUrl ? `<button type="button" class="btn btn-outline" onclick="copyMobileSyncLink()">📋 คัดลอกลิงก์เปิดในมือถือ (เชื่อมชีต + Gemini อัตโนมัติ)</button>` : ''}
     </div>
     <div id="apiTestResult" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:8px;font-size:13px"></div>
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:16px 0">
@@ -1847,10 +1868,53 @@ function deleteUser(idx) {
   openSettings();
 }
 
+function onReceiveSearch(val) {
+  window._rcvSearch = val;
+  renderReceiveTab();
+  const inp = document.getElementById('rcvSearchInput');
+  if (inp) {
+    inp.focus();
+    const len = inp.value.length;
+    inp.setSelectionRange(len, len);
+  }
+}
+
+function openChangePinModal() {
+  if (!STATE.currentUser) return;
+  document.getElementById('modalBody').innerHTML = `
+    <h3 style="margin-top:0">🔑 เปลี่ยนรหัส PIN ของฉัน</h3>
+    <p style="color:#475569;margin-top:0">ผู้ใช้งาน: <b>${STATE.currentUser.name}</b> (${roleLabel(STATE.currentUser.role)})</p>
+    <div class="login-field"><label>รหัส PIN เดิม</label><input id="cpOld" type="password" placeholder="กรอก PIN เดิม"></div>
+    <div class="login-field"><label>รหัส PIN ใหม่ (อย่างน้อย 4 หลัก)</label><input id="cpNew1" type="password" placeholder="กรอก PIN ใหม่"></div>
+    <div class="login-field"><label>ยืนยันรหัส PIN ใหม่</label><input id="cpNew2" type="password" placeholder="กรอก PIN ใหม่อีกครั้ง"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
+      <button class="btn btn-outline" onclick="closeModal()">ยกเลิก</button>
+      <button class="btn btn-green" onclick="saveMyPin()">✔ บันทึกรหัส PIN ใหม่</button>
+    </div>`;
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function saveMyPin() {
+  const oldP = document.getElementById('cpOld').value.trim();
+  const new1 = document.getElementById('cpNew1').value.trim();
+  const new2 = document.getElementById('cpNew2').value.trim();
+  const u = STATE.users.find(x => x.id === STATE.currentUser.id || x.name === STATE.currentUser.name);
+  if (!u) return alert('ไม่พบข้อมูลผู้ใช้');
+  if (oldP !== String(u.pin)) return alert('❌ รหัส PIN เดิมไม่ถูกต้อง');
+  if (new1.length < 4) return alert('❌ รหัส PIN ใหม่ต้องมีอย่างน้อย 4 ตัวอักษร/ตัวเลข');
+  if (new1 !== new2) return alert('❌ รหัส PIN ใหม่ทั้ง 2 ช่องไม่ตรงกัน');
+  u.pin = new1;
+  STATE.currentUser.pin = new1;
+  saveState();
+  syncToApi('saveUsers', { users: STATE.users });
+  closeModal();
+  alert('✅ เปลี่ยนรหัส PIN เรียบร้อยแล้ว');
+}
+
 function copyMobileSyncLink() {
   const base = window.location.origin + window.location.pathname;
-  const link = `${base}?api=${encodeURIComponent(STATE.apiUrl)}${STATE.apiSecret ? '&sec=' + encodeURIComponent(STATE.apiSecret) : ''}`;
-  navigator.clipboard.writeText(link).then(() => alert('คัดลอกลิงก์สำหรับเปิดในมือถือแล้ว! ส่งลิงก์นี้เข้า LINE เพื่อเปิดบนมือถือได้เลยครับ'));
+  const link = `${base}?api=${encodeURIComponent(STATE.apiUrl)}${STATE.apiSecret ? '&sec=' + encodeURIComponent(STATE.apiSecret) : ''}${STATE.geminiKey ? '&gk=' + encodeURIComponent(STATE.geminiKey) : ''}`;
+  navigator.clipboard.writeText(link).then(() => alert('คัดลอกลิงก์สำหรับเปิดในมือถือแล้ว! (รวมการเชื่อม Google Sheets และ Gemini Key อัตโนมัติ) ส่งลิงก์นี้เข้า LINE ได้เลยครับ'));
 }
 
 async function testApiConnection() {
@@ -1902,12 +1966,23 @@ function saveSettings() {
   STATE.apiUrl = api;
   STATE.apiSecret = document.getElementById('sSec').value.trim();
   STATE.geminiKey = document.getElementById('sGem').value.trim();
+  STATE.notifyCfg = {
+    email: document.getElementById('sNotifEmail') ? document.getElementById('sNotifEmail').value.trim() : '',
+    tgToken: document.getElementById('sTgToken') ? document.getElementById('sTgToken').value.trim() : '',
+    tgChatId: document.getElementById('sTgChatId') ? document.getElementById('sTgChatId').value.trim() : ''
+  };
   STATE.users.forEach((u, i) => {
     const inp = document.getElementById('upin_' + i);
     if (inp && inp.value.trim()) u.pin = inp.value.trim();
   });
   saveState();
   syncToApi('saveUsers', { users: STATE.users });
+  syncToApi('saveAppSettings', {
+    geminiKey: STATE.geminiKey,
+    notifyEmail: STATE.notifyCfg.email,
+    tgToken: STATE.notifyCfg.tgToken,
+    tgChatId: STATE.notifyCfg.tgChatId
+  });
   closeModal();
   if (STATE.apiUrl) loadFromGoogleSheets();
   else render();
@@ -1933,11 +2008,16 @@ async function syncToApi(action, payload) {
   }
 }
 
-async function loadFromGoogleSheets() {
+async function loadFromGoogleSheets(forceSync) {
   if (!STATE.apiUrl) return;
+  const connEl = document.getElementById('connStatus');
+  if (connEl) connEl.innerText = '⏳ กำลังซิงก์...';
   try {
     const sep = STATE.apiUrl.includes('?') ? '&' : '?';
-    const url = STATE.apiSecret ? `${STATE.apiUrl}${sep}secret=${encodeURIComponent(STATE.apiSecret)}` : STATE.apiUrl;
+    const params = [];
+    if (STATE.apiSecret) params.push('secret=' + encodeURIComponent(STATE.apiSecret));
+    if (forceSync) params.push('forceSync=1');
+    const url = params.length ? `${STATE.apiUrl}${sep}${params.join('&')}` : STATE.apiUrl;
     const r = await fetch(url);
     const data = await r.json();
     if (data && data.ok) {
@@ -1948,12 +2028,18 @@ async function loadFromGoogleSheets() {
       if (data.receives) STATE.receives = data.receives;
       if (data.evals) STATE.evals = data.evals;
       if (data.logs && data.logs.length) STATE.logs = data.logs;
+      if (data.geminiKey && !STATE.geminiKey) STATE.geminiKey = data.geminiKey;
+      if (data.notifyCfg) STATE.notifyCfg = data.notifyCfg;
       saveState();
       render();
     } else if (data && data.error) {
+      if (connEl) connEl.innerText = 'เชื่อม Google Sheets แล้ว';
       alert('⚠️ Google Sheets แจ้งเตือน: ' + data.error);
     }
-  } catch (e) { alert('ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: ' + e.message); }
+  } catch (e) {
+    if (connEl) connEl.innerText = 'เชื่อม Google Sheets แล้ว';
+    alert('ไม่สามารถดึงข้อมูลจาก Google Sheets ได้: ' + e.message);
+  }
 }
 
 initLoginGate();
