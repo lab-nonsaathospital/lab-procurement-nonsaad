@@ -1766,6 +1766,16 @@ async function submitLogin() {
       const res = await r.json();
       if (res && res.ok && res.user) {
         verifiedOk = true;
+      } else if (res && res.ok && !res.user) {
+        // Older Code.gs without server-side login deployed yet
+        if (u.pin && pin === u.pin) {
+          verifiedOk = true;
+        } else {
+          alertEl.style.display = 'block';
+          alertEl.innerText = '⚠️ กรุณาอัปเดต Code.gs ใน Apps Script และกด Deploy (New version) ก่อนเข้าใช้งาน';
+          if (btn) { btn.disabled = false; btn.innerText = 'เข้าสู่ระบบ'; }
+          return;
+        }
       } else if (res && res.error && res.error !== 'PIN_INVALID') {
         alertEl.style.display = 'block';
         alertEl.innerText = '⚠️ ' + res.error;
