@@ -907,12 +907,71 @@ function renderReceiveTab() {
       </table>
     </div>
     <div class="card">
-      <h3 style="margin-top:0">ประวัติการตรวจรับล่าสุด (กด "แก้ไข" เพื่อปรับข้อมูลได้ทันที)</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+        <h3 style="margin:0">ประวัติการตรวจรับล่าสุด (กด "แก้ไข" เพื่อปรับข้อมูลได้ทันที)</h3>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="rcvMonthPick" type="month" value="${todayIso().slice(0, 7)}" style="width:auto">
+          <button type="button" class="btn btn-outline" onclick="printMonthlyReceives()">🖨️ พิมพ์รายงานตรวจรับประจำเดือน (A4)</button>
+        </div>
+      </div>
       <table>
         <tr><th>เลขรับเข้า</th><th>วันที่รับ</th><th>เลขที่บิล</th><th>รายการ</th><th>Lot No.</th><th>วันหมดอายุ</th><th>จำนวน</th><th>สถานะ</th><th>แก้ไข</th></tr>
         ${rcvHistRows || '<tr><td colspan="9" class="center">ยังไม่มีประวัติการตรวจรับ</td></tr>'}
       </table>
     </div>`;
+}
+
+function printMonthlyReceives() {
+  const ymEl = document.getElementById('rcvMonthPick');
+  const ym = (ymEl && ymEl.value) ? ymEl.value : todayIso().slice(0, 7);
+  const [y, m] = ym.split('-');
+  const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+  const monthLabel = `${months[Number(m) - 1] || ''} พ.ศ. ${Number(y) + 543}`;
+  const list = STATE.receives.filter(r => String(r.recDate || '').startsWith(ym));
+  let totalAmt = 0;
+  const rowsHtml = list.map((r, i) => {
+    const po = STATE.pos.find(p => p.poId === r.poId && p.itemId === r.itemId) || STATE.pos.find(p => p.poId === r.poId) || {};
+    const amt = r.isFreebie ? 0 : (Number(r.qty || 0) * Number(po.unitPrice || 0));
+    totalAmt += amt;
+    return `<tr>
+      <td class="center">${i + 1}</td>
+      <td class="center">${toThaiShort(r.recDate)}</td>
+      <td><b>${escHtml(r.rcvId)}</b><br><small>บิล: ${escHtml(r.invoiceNo || '-')}</small></td>
+      <td>${escHtml(r.name)}</td>
+      <td class="center"><b>${r.qty}</b></td>
+      <td>${escHtml(r.lot || '-')}</td>
+      <td class="center">${toThaiShort(r.expDate)}</td>
+      <td>${escHtml(po.vendor || '-')}</td>
+      <td style="text-align:right">${amt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</td>
+      <td class="center">${escHtml(r.releaseStatus || '-')}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('modalBody').innerHTML = `
+    <div class="no-print" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0">รายงานตรวจรับประจำเดือน (${monthLabel})</h3>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="window.print()">🖨️ สั่งพิมพ์ A4</button>
+        <button class="btn btn-outline" onclick="closeModal()">ปิด</button>
+      </div>
+    </div>
+    <div id="monthlyRcvPrintArea">
+      <div style="text-align:center;margin-bottom:10px">
+        <div style="font-size:17px;font-weight:700">กลุ่มงานเทคนิคการแพทย์ โรงพยาบาลโนนสะอาด</div>
+        <div style="font-size:15px;font-weight:600">รายงานสรุปการตรวจรับวัสดุวิทยาศาสตร์การแพทย์ ประจำเดือน ${monthLabel}</div>
+      </div>
+      <table>
+        <tr><th>ลำดับ</th><th>วันที่รับ</th><th>เลขรับ / บิล</th><th>รายการน้ำยา/วัสดุ</th><th>จำนวน</th><th>Lot No.</th><th>หมดอายุ</th><th>บริษัทผู้ขาย</th><th>มูลค่า (บาท)</th><th>สถานะ</th></tr>
+        ${rowsHtml || '<tr><td colspan="10" class="center">ไม่พบรายการตรวจรับในเดือนที่เลือก</td></tr>'}
+        ${list.length ? `<tr><td colspan="8" style="text-align:right"><b>รวมมูลค่าตรวจรับทั้งสิ้น (${list.length} รายการ)</b></td><td style="text-align:right"><b>${totalAmt.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</b></td><td></td></tr>` : ''}
+      </table>
+      <div style="display:flex;justify-content:space-between;margin-top:28px;padding:0 24px;font-size:13.5px">
+        <div>ลงชื่อ...................................................... ผู้ตรวจรับ/จัดทำรายงาน</div>
+        <div>ลงชื่อ...................................................... หัวหน้ากลุ่มงานเทคนิคการแพทย์</div>
+      </div>
+    </div>`;
+  document.body.classList.add('print-modal-only');
+  document.getElementById('modalBackdrop').style.display = 'flex';
 }
 
 function openReceiveModal(poIdx) {
@@ -2057,7 +2116,10 @@ async function saveSettings() {
   else render();
 }
 
-function closeModal() { document.getElementById('modalBackdrop').style.display = 'none'; }
+function closeModal() {
+  document.body.classList.remove('print-modal-only');
+  document.getElementById('modalBackdrop').style.display = 'none';
+}
 
 async function syncToApi(action, payload) {
   if (!STATE.apiUrl) return false;

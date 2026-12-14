@@ -205,6 +205,9 @@
       * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
       #loginGate, header, nav, .no-print { display: none !important; }
       #appShell { display: block !important; }
+      body.print-modal-only #appShell { display: none !important; }
+      .modal-backdrop { position: static !important; background: #fff !important; padding: 0 !important; }
+      .modal { box-shadow: none !important; border: none !important; max-width: 100% !important; width: 100% !important; padding: 0 !important; max-height: none !important; overflow: visible !important; }
       body { background: #fff !important; font-size: 13px; }
       main { margin: 0; padding: 0; max-width: 100%; }
       .card { border: none; box-shadow: none; padding: 0; background: #fff; }

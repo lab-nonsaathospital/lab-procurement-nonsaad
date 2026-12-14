@@ -27,6 +27,7 @@ function onOpen() {
     .addItem('🧪 5. ปล่อยของจาก Quarantine -> พร้อมใช้ (Auto-Post ไฟล์คลัง)', 'openQcReleaseDialog')
     .addItem('⭐ 6. ประเมินผู้ขายตามแบบฟอร์ม F-LAB-91', 'openVendorEvalDialog')
     .addItem('🖨️ 7. พิมพ์แบบฟอร์ม F-LAB-91 (พ.ศ. / A4)', 'openPrintFLab91Dialog')
+    .addItem('🖨️ 8. พิมพ์รายงานตรวจรับประจำเดือน (พ.ศ. / A4)', 'openMonthlyReceivePrintDialog')
     .addSeparator()
     .addItem('⚠️ เช็ก PO เลยกำหนดส่ง (Overdue)', 'checkOverduePOs')
     .addToUi();
@@ -39,6 +40,89 @@ function openReceiveDialog() { showDialog('receive', '📦 บันทึกต
 function openQcReleaseDialog() { showDialog('qc', '🧪 ปล่อยสินค้า Quarantine ขึ้นคลังพร้อมใช้', 800, 520); }
 function openVendorEvalDialog() { showDialog('eval', '⭐ ประเมินผู้ขายรายเก่า (F-LAB-91)', 880, 660); }
 function openPrintFLab91Dialog() { showDialog('print_flab91', '🖨️ พิมพ์แบบฟอร์ม F-LAB-91 (พ.ศ. / A4)', 920, 680); }
+
+function getMonthlyReceivesReport(ymStr) {
+  const ss = SpreadsheetApp.getActive();
+  const wsRcv = ss.getSheetByName(SHEETS.RCV);
+  const wsPo = ss.getSheetByName(SHEETS.PO);
+  const poMap = {};
+  if (wsPo) {
+    const poData = wsPo.getDataRange().getValues();
+    for (let i = 1; i < poData.length; i++) {
+      if (poData[i][0]) {
+        poMap[`${poData[i][0]}__${poData[i][6]}`] = { vendor: poData[i][5] || poData[i][4] || '-', unitPrice: Number(poData[i][9] || 0) };
+      }
+    }
+  }
+  const rows = [];
+  if (wsRcv) {
+    const rcvData = wsRcv.getDataRange().getValues();
+    for (let i = 1; i < rcvData.length; i++) {
+      const r = rcvData[i];
+      if (!r[0]) continue;
+      const iso = formatIsoDate(r[3]);
+      if (ymStr && !String(iso).startsWith(ymStr)) continue;
+      const meta = poMap[`${r[1]}__${r[6]}`] || { vendor: '-', unitPrice: 0 };
+      const qty = Number(r[10] || 0);
+      const isFree = String(r[17] || '').indexOf('[ของแถม]') !== -1;
+      const total = isFree ? 0 : (qty * meta.unitPrice);
+      rows.push({
+        rcvId: r[0], poId: r[1], recDateBE: formatThaiDate(r[3]), invoiceNo: r[4] || '-',
+        name: r[7] || r[6], qty, lot: r[8] || '-', expDateBE: formatThaiDate(r[9]),
+        vendor: meta.vendor, unitPrice: meta.unitPrice, total, releaseStatus: r[15] || '-', receiver: r[16] || '-'
+      });
+    }
+  }
+  return rows;
+}
+
+function openMonthlyReceivePrintDialog() {
+  const now = new Date();
+  const ymNow = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM');
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+    body{font-family:'Sarabun',sans-serif;margin:16px;color:#0f172a;font-size:13px}
+    .bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;background:#f1f5f9;padding:10px 14px;border-radius:10px}
+    button{background:#0d9488;color:#fff;border:none;padding:7px 16px;border-radius:8px;cursor:pointer;font-weight:700}
+    input{padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{border:1px solid #334155;padding:5px 7px;font-size:12px}
+    th{background:#f1f5f9;text-align:center}
+    .r{text-align:right}.c{text-align:center}
+    @media print{.no-print{display:none!important}body{margin:0}}
+  </style></head><body>
+    <div class="bar no-print">
+      <label><b>เลือกเดือนที่ตรวจรับ:</b></label>
+      <input type="month" id="ym" value="${ymNow}" onchange="loadData()">
+      <button onclick="window.print()">🖨️ สั่งพิมพ์ A4</button>
+    </div>
+    <div style="text-align:center;margin-bottom:10px">
+      <h3 style="margin:0">รายงานสรุปการตรวจรับวัสดุวิทยาศาสตร์การแพทย์ประจำเดือน</h3>
+      <div id="subTitle" style="color:#475569;margin-top:4px"></div>
+    </div>
+    <table>
+      <thead><tr><th>ลำดับ</th><th>วันที่รับ</th><th>เลขรับ / บิล</th><th>รายการน้ำยา/วัสดุ</th><th>จำนวน</th><th>Lot No.</th><th>หมดอายุ</th><th>บริษัทผู้ขาย</th><th>มูลค่า (บาท)</th><th>สถานะ</th></tr></thead>
+      <tbody id="tb"><tr><td colspan="10" class="c">กำลังโหลด...</td></tr></tbody>
+    </table>
+    <div style="margin-top:26px;display:flex;justify-content:space-between;padding:0 24px">
+      <div>ลงชื่อ...................................................... ผู้ตรวจรับ/จัดทำรายงาน</div>
+      <div>ลงชื่อ...................................................... หัวหน้ากลุ่มงานเทคนิคการแพทย์</div>
+    </div>
+    <script>
+      const MONTHS=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+      function loadData(){
+        const ym=document.getElementById('ym').value;
+        const [y,m]=ym.split('-');
+        document.getElementById('subTitle').innerText='ประจำเดือน '+MONTHS[Number(m)-1]+' พ.ศ. '+(Number(y)+543);
+        google.script.run.withSuccessHandler(rows=>{
+          let sum=0;
+          const html=rows.map((r,i)=>{sum+=Number(r.total||0);return '<tr><td class="c">'+(i+1)+'</td><td class="c">'+r.recDateBE+'</td><td><b>'+r.rcvId+'</b><br><small>'+r.invoiceNo+'</small></td><td>'+r.name+'</td><td class="c"><b>'+r.qty+'</b></td><td>'+r.lot+'</td><td class="c">'+r.expDateBE+'</td><td>'+r.vendor+'</td><td class="r">'+Number(r.total||0).toLocaleString('th-TH',{minimumFractionDigits:2})+'</td><td class="c">'+r.releaseStatus+'</td></tr>';}).join('');
+          document.getElementById('tb').innerHTML=(html||'<tr><td colspan="10" class="c">ไม่พบรายการตรวจรับในเดือนที่เลือก</td></tr>')+(rows.length?'<tr><td colspan="8" class="r"><b>รวมมูลค่าตรวจรับทั้งสิ้น ('+rows.length+' รายการ)</b></td><td class="r"><b>'+sum.toLocaleString('th-TH',{minimumFractionDigits:2})+'</b></td><td></td></tr>':'');
+        }).getMonthlyReceivesReport(ym);
+      }
+      loadData();
+    </script></body></html>`;
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(980).setHeight(640), '🖨️ รายงานตรวจรับประจำเดือน (พ.ศ. / A4)');
+}
 
 function showDialog(mode, title, w, h) {
   const tpl = HtmlService.createTemplateFromFile('AppDialog');
