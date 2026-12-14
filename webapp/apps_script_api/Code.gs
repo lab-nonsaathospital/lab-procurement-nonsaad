@@ -188,7 +188,16 @@ function doPost(e) {
       writeAudit(ss, actor, 'CREATE_PR', '01_เสนอซื้อ_PR', p.prId, `${p.items.length} รายการ`);
       const nmMap = getItemNameMap_(ss);
       const prLines = p.items.map((it, idx) => `${idx + 1}. ${it.name || nmMap[it.itemId] || it.itemId} (x${it.qty})`);
-      sendNotify_(ss, `📋 ขอซื้อ ${p.prId} (รอหัวหน้าอนุมัติ)`, `ผู้ขอ: ${p.requester}\nรายการ (${p.items.length} รายการ):\n${formatItemSummary_(prLines, 2)}\nสถานะ: รอหัวหน้าอนุมัติ`);
+      sendNotify_(ss, `📋 ขอซื้อ ${p.prId} (รอหัวหน้าอนุมัติ)`, `ผู้ขอ: ${p.requester}\nรายการ (${p.items.length} รายการ):\n${formatItemSummary_(prLines, 2)}\nสถานะ: รอหัวหน้าอนุมัติ`, {
+        headerBg: '#1D4ED8', accentColor: '#1D4ED8', badgeBg: '#DBEAFE', badgeText: 'รออนุมัติ',
+        title: `📋 ขอซื้อ ${p.prId}`, subtitle: `ผู้ขอ: ${p.requester}`,
+        rows: [
+          { label: 'จำนวน', value: `${p.items.length} รายการ`, bold: true },
+          { label: 'รายการ', value: formatItemSummary_(prLines, 2) },
+          { label: 'สถานะ', value: 'รอหัวหน้าอนุมัติ', bold: true, color: '#1D4ED8' }
+        ],
+        buttonLabel: 'เปิดอนุมัติใบขอซื้อ (PR)'
+      });
     }
     else if (action === 'approvePR') {
       const wsPr = ss.getSheetByName('01_เสนอซื้อ_PR');
@@ -219,7 +228,15 @@ function doPost(e) {
       const poArr = p.createdPOs || [];
       const poLines = poArr.map((po, idx) => `${idx + 1}. ${po.poId}: ${po.name || nmMap[po.itemId] || po.itemId} (x${po.ordered})`);
       const appShort = String(p.approver || '').split(' (')[0];
-      sendNotify_(ss, `✅ อนุมัติ ${p.prId} (รอรับของ)`, `ผู้อนุมัติ: ${appShort}${poLines.length ? `\nรายการ (${poLines.length} รายการ):\n` + formatItemSummary_(poLines, 2) : ''}\nสถานะ: รอรับของ`);
+      sendNotify_(ss, `✅ อนุมัติ ${p.prId} (รอรับของ)`, `ผู้อนุมัติ: ${appShort}${poLines.length ? `\nรายการ (${poLines.length} รายการ):\n` + formatItemSummary_(poLines, 2) : ''}\nสถานะ: รอรับของ`, {
+        headerBg: '#047857', accentColor: '#047857', badgeBg: '#D1FAE5', badgeText: 'อนุมัติแล้ว',
+        title: `✅ อนุมัติ ${p.prId}`, subtitle: `ผู้อนุมัติ: ${appShort}`,
+        rows: [
+          { label: 'รายการที่สั่ง', value: poLines.length ? formatItemSummary_(poLines, 2) : 'อัปเดตสถานะแล้ว' },
+          { label: 'สถานะ', value: 'รอรับของเข้าคลัง', bold: true, color: '#047857' }
+        ],
+        buttonLabel: 'เปิดติดตามใบสั่งซื้อ (PO)'
+      });
     }
     else if (action === 'rejectPR') {
       const wsPr = ss.getSheetByName('01_เสนอซื้อ_PR');
@@ -232,7 +249,12 @@ function doPost(e) {
       }
       writeAudit(ss, actor, 'REJECT_PR', '01_เสนอซื้อ_PR', p.prId, `ไม่อนุมัติโดย ${p.approver}`);
       const appShort = String(p.approver || '').split(' (')[0];
-      sendNotify_(ss, `❌ ไม่อนุมัติ ${p.prId}`, `ผู้พิจารณา: ${appShort}\nสถานะ: ยกเลิกรายการขอซื้อ`);
+      sendNotify_(ss, `❌ ไม่อนุมัติ ${p.prId}`, `ผู้พิจารณา: ${appShort}\nสถานะ: ยกเลิกรายการขอซื้อ`, {
+        headerBg: '#B91C1C', accentColor: '#B91C1C', badgeBg: '#FEE2E2', badgeText: 'ไม่อนุมัติ',
+        title: `❌ ไม่อนุมัติ ${p.prId}`, subtitle: `ผู้พิจารณา: ${appShort}`,
+        rows: [{ label: 'สถานะ', value: 'ยกเลิกรายการขอซื้อ', bold: true, color: '#B91C1C' }],
+        buttonLabel: 'เปิดดูรายการ'
+      });
     }
     else if (action === 'forceClosePO') {
       const wsPo = ss.getSheetByName('02_ติดตาม_PO');
@@ -267,7 +289,18 @@ function doPost(e) {
       const nmMap = getItemNameMap_(ss);
       const itemTitle = p.name || nmMap[p.itemId] || p.itemId;
       const actShort = String(actor || '').split(' (')[0];
-      sendNotify_(ss, `📦 ตรวจรับ ${p.rcvId} (${p.poId})`, `ผู้รับ: ${actShort} | บิล: ${p.invoiceNo || '-'}\n${itemTitle} (x${p.qty}) | Lot: ${p.lot || '-'}\nสถานะ: ${p.releaseStatus} (รอประเมิน F-LAB-91)`);
+      const isQ = String(p.releaseStatus || '').indexOf('Quarantine') !== -1;
+      sendNotify_(ss, `📦 ตรวจรับ ${p.rcvId} (${p.poId})`, `ผู้รับ: ${actShort} | บิล: ${p.invoiceNo || '-'}\n${itemTitle} (x${p.qty}) | Lot: ${p.lot || '-'}\nสถานะ: ${p.releaseStatus} (รอประเมิน F-LAB-91)`, {
+        headerBg: isQ ? '#6D28D9' : '#0F766E', accentColor: isQ ? '#6D28D9' : '#0F766E',
+        badgeBg: isQ ? '#EDE9FE' : '#CCFBF1', badgeText: isQ ? 'รอผล QC' : 'พร้อมใช้',
+        title: `📦 ตรวจรับ ${p.rcvId}`, subtitle: `อ้างอิง ${p.poId} | ผู้รับ: ${actShort}`,
+        rows: [
+          { label: 'น้ำยา', value: `${itemTitle} (x${p.qty})`, bold: true },
+          { label: 'บิล / Lot', value: `${p.invoiceNo || '-'} | ${p.lot || '-'}` },
+          { label: 'สถานะ', value: `${p.releaseStatus} (รอประเมิน F-LAB-91)`, bold: true, color: isQ ? '#6D28D9' : '#0F766E' }
+        ],
+        buttonLabel: isQ ? 'เปิดหน้าปล่อยผล QC' : 'เปิดประเมิน F-LAB-91'
+      });
     }
     else if (action === 'editReceive') {
       const ws = ss.getSheetByName('03_ตรวจรับ_Partial');
@@ -322,7 +355,17 @@ function doPost(e) {
       }
       writeAudit(ss, actor, 'QC_RELEASE', '03_ตรวจรับ_Partial', p.rcvId, `${p.pass ? 'ผ่าน QC' : 'ไม่ผ่าน QC'} ${p.qcNote || ''}`);
       const actShort = String(actor || '').split(' (')[0];
-      sendNotify_(ss, `🧪 ผล QC ${p.rcvId}: ${p.pass ? 'ผ่าน (ขึ้นคลังแล้ว)' : 'ไม่ผ่าน'}`, `ผู้บันทึก: ${actShort}${qcItemName ? '\nน้ำยา: ' + qcItemName : ''}${p.qcNote ? '\nหมายเหตุ: ' + p.qcNote : ''}`);
+      sendNotify_(ss, `🧪 ผล QC ${p.rcvId}: ${p.pass ? 'ผ่าน (ขึ้นคลังแล้ว)' : 'ไม่ผ่าน'}`, `ผู้บันทึก: ${actShort}${qcItemName ? '\nน้ำยา: ' + qcItemName : ''}${p.qcNote ? '\nหมายเหตุ: ' + p.qcNote : ''}`, {
+        headerBg: p.pass ? '#047857' : '#B91C1C', accentColor: p.pass ? '#047857' : '#B91C1C',
+        badgeBg: p.pass ? '#D1FAE5' : '#FEE2E2', badgeText: p.pass ? 'ผ่าน QC' : 'ไม่ผ่าน',
+        title: `🧪 ผลทวนสอบ QC (${p.rcvId})`, subtitle: `ผู้บันทึก: ${actShort}`,
+        rows: [
+          { label: 'น้ำยา', value: qcItemName || '-', bold: true },
+          { label: 'ผล QC', value: p.pass ? 'ผ่าน (พร้อมใช้แล้ว)' : 'ไม่ผ่าน (ปฏิเสธรับ)', bold: true, color: p.pass ? '#047857' : '#B91C1C' },
+          ...(p.qcNote ? [{ label: 'หมายเหตุ', value: p.qcNote }] : [])
+        ],
+        buttonLabel: 'เปิดดูรายการ'
+      });
     }
     else if (action === 'saveEval') {
       const ws = ss.getSheetByName('04_ประเมินผู้ขาย_F-LAB-91');
@@ -376,7 +419,13 @@ function doPost(e) {
     else if (action === 'testLineNotify') {
       const curCfg = readAppSettings_(ss);
       const ov = (p.lineToken || p.lineToId) ? { lineToken: p.lineToken || curCfg.lineToken, lineToId: p.lineToId || curCfg.lineToId } : null;
-      const r = sendNotify_(ss, '✅ ทดสอบเชื่อมต่อ LINE OA สำเร็จ!', 'ระบบคลัง & จัดซื้อ LAB โรงพยาบาลโนนสะอาด พร้อมส่งแจ้งเตือนแล้วครับ', ov);
+      const r = sendNotify_(ss, '✅ ทดสอบเชื่อมต่อ LINE OA สำเร็จ!', 'ระบบคลัง & จัดซื้อ LAB โรงพยาบาลโนนสะอาด พร้อมส่งแจ้งเตือนแล้วครับ', {
+        _override: ov,
+        headerBg: '#0D9488', accentColor: '#0D9488', badgeBg: '#CCFBF1', badgeText: 'ทดสอบสำเร็จ',
+        title: '✅ ทดสอบเชื่อมต่อ LINE OA', subtitle: 'ระบบคลัง & จัดซื้อ LAB รพ.โนนสะอาด',
+        rows: [{ label: 'สถานะ', value: 'พร้อมส่งแจ้งเตือนแบบ Flex Card แล้วครับ', bold: true, color: '#0D9488' }],
+        buttonLabel: 'เปิดระบบจัดซื้อ LAB'
+      });
       if (!r.ok) return jsonOut({ ok: false, error: r.error || 'ส่ง LINE OA ไม่สำเร็จ กรุณาตรวจสอบ Token หรือ User/Group ID' });
     }
 
@@ -537,9 +586,67 @@ function readAppSettings_(ss) {
   };
 }
 
-function sendNotify_(ss, title, message, overrideCfg) {
+function buildLabFlex_(opts, webUrl) {
+  const nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'dd/MM/yyyy HH:mm') + ' น.';
+  const infoBoxes = (opts.rows || []).map((r, idx) => ({
+    type: 'box',
+    layout: 'horizontal',
+    margin: idx === 0 ? 'none' : 'sm',
+    contents: [
+      { type: 'text', text: String(r.label), size: 'xs', color: '#64748B', flex: 3 },
+      { type: 'text', text: String(r.value), size: 'xs', weight: r.bold ? 'bold' : 'regular', color: r.color || '#0F172A', align: 'end', flex: 6, wrap: true }
+    ]
+  }));
+  return {
+    type: 'bubble',
+    header: {
+      type: 'box',
+      layout: 'vertical',
+      backgroundColor: opts.headerBg || '#0F766E',
+      paddingAll: '14px',
+      contents: [
+        { type: 'text', text: opts.title || 'แจ้งเตือนระบบคลัง LAB', weight: 'bold', size: 'md', color: '#FFFFFF', wrap: true },
+        ...(opts.subtitle ? [{ type: 'text', text: opts.subtitle, size: 'xs', color: '#E2E8F0', margin: 'xs', wrap: true }] : [])
+      ]
+    },
+    body: {
+      type: 'box',
+      layout: 'vertical',
+      paddingAll: '14px',
+      spacing: 'xs',
+      contents: [
+        {
+          type: 'box',
+          layout: 'horizontal',
+          alignItems: 'center',
+          contents: [
+            { type: 'text', text: 'กลุ่มงานเทคนิคการแพทย์', size: 'xs', weight: 'bold', color: opts.accentColor || '#0F766E', flex: 3 },
+            {
+              type: 'box', layout: 'vertical', backgroundColor: opts.badgeBg || '#CCFBF1', cornerRadius: '4px',
+              paddingStart: '8px', paddingEnd: '8px', paddingTop: '2px', paddingBottom: '2px', flex: 0,
+              contents: [{ type: 'text', text: opts.badgeText || 'แจ้งเตือน', size: 'xxs', weight: 'bold', color: opts.accentColor || '#0F766E' }]
+            }
+          ]
+        },
+        { type: 'separator', margin: 'sm', color: '#E2E8F0' },
+        { type: 'box', layout: 'vertical', margin: 'sm', contents: infoBoxes }
+      ]
+    },
+    footer: {
+      type: 'box',
+      layout: 'vertical',
+      paddingStart: '14px', paddingEnd: '14px', paddingBottom: '14px', paddingTop: '0px', spacing: 'sm',
+      contents: [
+        { type: 'button', style: 'primary', color: opts.headerBg || '#0F766E', height: 'sm', action: { type: 'uri', label: opts.buttonLabel || 'เปิดระบบจัดซื้อ LAB', uri: webUrl } },
+        { type: 'text', text: `รพ.โนนสะอาด · ${nowStr}`, size: 'xxs', color: '#94A3B8', align: 'center' }
+      ]
+    }
+  };
+}
+
+function sendNotify_(ss, title, message, flexOpts) {
   try {
-    const cfg = overrideCfg || readAppSettings_(ss);
+    const cfg = (flexOpts && flexOpts._override) || readAppSettings_(ss);
     if (!cfg.lineToken || !cfg.lineToId) return { ok: false, error: 'ยังไม่ได้กรอก LINE Channel Access Token หรือ User/Group ID' };
     const targets = String(cfg.lineToId).split(',').map(s => s.trim()).filter(Boolean);
     if (!targets.length) return { ok: false, error: 'ไม่พบ User/Group ID ปลายทาง' };
@@ -553,6 +660,9 @@ function sendNotify_(ss, title, message, overrideCfg) {
       }
     } catch (e) {}
     const fullText = `${title}\n\n${message}\nเปิดระบบ: ${webUrl}`;
+    const msgPayload = flexOpts && !flexOpts._textOnly
+      ? [{ type: 'flex', altText: `${title}`, contents: buildLabFlex_(flexOpts, webUrl) }]
+      : [{ type: 'text', text: fullText }];
     let anyOk = false;
     let lastErr = '';
     targets.forEach(toId => {
@@ -560,10 +670,7 @@ function sendNotify_(ss, title, message, overrideCfg) {
         method: 'post',
         contentType: 'application/json',
         headers: { Authorization: 'Bearer ' + String(cfg.lineToken).trim() },
-        payload: JSON.stringify({
-          to: toId,
-          messages: [{ type: 'text', text: fullText }]
-        }),
+        payload: JSON.stringify({ to: toId, messages: msgPayload }),
         muteHttpExceptions: true
       });
       const code = resp.getResponseCode();
