@@ -577,12 +577,12 @@ function checkSecret(ss, provided) {
 
 function readAppSettings_(ss) {
   const wsCfg = ss.getSheetByName('99_ตั้งค่า_เชื่อมไฟล์คลัง');
-  if (!wsCfg) return { geminiKey: '', lineToken: '', lineToId: '' };
+  if (!wsCfg) return { geminiKey: '', lineToken: '', lineToId: 'U4cf27e428a4666f102548bf0ff361a38' };
   const vals = wsCfg.getRange('B6:B8').getValues();
   return {
     geminiKey: String(vals[0][0] || '').trim(),
     lineToken: String(vals[1][0] || '').trim(),
-    lineToId: String(vals[2][0] || '').trim()
+    lineToId: String(vals[2][0] || '').trim() || 'U4cf27e428a4666f102548bf0ff361a38'
   };
 }
 
